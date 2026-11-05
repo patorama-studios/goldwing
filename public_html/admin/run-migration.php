@@ -4397,6 +4397,33 @@ if ($alreadyRun) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Migration 058 — publish notices approved in the Notification Hub (Nov 2026).
+// Hub approval set status = 'approved' but never published_at, and the member
+// notice board only lists notices with published_at set, so those notices
+// never reached members. Stamp them with their approval time (fixed in
+// PendingRequestsService for new approvals).
+// ─────────────────────────────────────────────────────────────────────────────
+$migrationKey = 'migration_058_publish_hub_approved_notices';
+$alreadyRun   = SettingsService::getGlobal('migrations.' . $migrationKey, false);
+
+if ($alreadyRun) {
+    $results[] = ['label' => 'Migration 058 — publish Hub-approved notices', 'status' => 'skipped', 'note' => 'Already applied.'];
+} else {
+    $ok    = true;
+    $notes = [];
+    try {
+        $count = db()->exec("UPDATE notices SET published_at = COALESCE(reviewed_at, created_at)
+            WHERE status = 'approved' AND published_at IS NULL AND visibility IN ('member', 'public')");
+        $notes[] = (int) $count . ' approved notice(s) now showing on the member notice board.';
+        SettingsService::setGlobal((int) $user['id'], 'migrations.' . $migrationKey, true);
+    } catch (\Throwable $e) {
+        $ok = false;
+        $notes[] = 'Error: ' . $e->getMessage();
+    }
+    $results[] = ['label' => 'Migration 058 — publish Hub-approved notices', 'status' => $ok ? 'applied' : 'error', 'note' => implode(' ', $notes)];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Add future migrations above this line in the same pattern.
 // ─────────────────────────────────────────────────────────────────────────────
 

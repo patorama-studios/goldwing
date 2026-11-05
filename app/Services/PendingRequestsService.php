@@ -1117,7 +1117,10 @@ class PendingRequestsService
             if ($table === 'calendar_events' && $newStatus === 'approved') {
                 $effectiveStatus = 'published';
             }
-            $sql = "UPDATE $table SET status = :status, feedback_message = :msg, reviewed_by = :reviewer, reviewed_at = NOW() WHERE id = :id";
+            // The member notice board only lists notices with published_at set,
+            // so a Hub approval must stamp it too or the notice never appears.
+            $publish = ($table === 'notices' && $newStatus === 'approved') ? ', published_at = COALESCE(published_at, NOW())' : '';
+            $sql = "UPDATE $table SET status = :status, feedback_message = :msg, reviewed_by = :reviewer, reviewed_at = NOW()$publish WHERE id = :id";
             $pdo->prepare($sql)->execute([
                 'status' => $effectiveStatus,
                 'msg' => $message !== '' ? $message : null,

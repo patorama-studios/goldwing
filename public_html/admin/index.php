@@ -957,8 +957,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $noticeId = (int) ($_POST['notice_id'] ?? 0);
       $hasPublishedAt = (bool) $pdo->query("SHOW COLUMNS FROM notices LIKE 'published_at'")->fetch();
       if ($noticeId > 0 && $hasPublishedAt) {
-        $stmt = $pdo->prepare('UPDATE notices SET published_at = NOW() WHERE id = :id');
-        $stmt->execute(['id' => $noticeId]);
+        // Flip status too, or the notice lingers as Pending in the Notification Hub.
+        $stmt = $pdo->prepare("UPDATE notices SET published_at = NOW(), status = 'approved', reviewed_by = :reviewer, reviewed_at = NOW() WHERE id = :id");
+        $stmt->execute(['id' => $noticeId, 'reviewer' => (int) $user['id']]);
         AuditService::log($user['id'], 'notice_approve', 'Notice #' . $noticeId . ' approved.');
         $alerts[] = ['type' => 'success', 'message' => 'Notice approved.'];
       } else {
