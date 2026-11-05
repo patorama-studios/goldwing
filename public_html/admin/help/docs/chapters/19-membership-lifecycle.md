@@ -66,6 +66,8 @@ If you can't see the buttons you expect, ask the site admin to check your role i
 5. The system does the rest: creates the member record, allocates a member number, creates a membership period ending 31 July, and emails them a password-reset link. If they paid by card during the application, they're immediately active. If they chose bank transfer, the treasurer marks the payment when it lands.
 6. Their status changes to **Approved** in the applications list, and they show up in **Admin → Members**.
 
+New applications also appear in the **Notification Hub**, but you can't approve them there. Its button says **Approve in Applications** and takes you to this page, because only this page asks for the Member ID and sends a bank-transfer applicant the email with the bank details.
+
 To **reject**: click Reject, type a short reason (the applicant sees this), submit. The application is marked rejected and the placeholder member record stays in "pending" so a future re-application with the same email isn't blocked.
 
 ### How to handle an overdue renewal

@@ -270,9 +270,15 @@ function reqStatusBadge2(?string $status): string {
               </div>
 
               <div class="flex flex-wrap gap-2">
+                <?php if ($type === \App\Services\PendingRequestsService::TYPE_MEMBERSHIP): ?>
+                <a href="/admin/index.php?page=applications" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                  <span class="material-icons-outlined text-base"><?= e($approveIcon) ?></span> Approve in Applications
+                </a>
+                <?php else: ?>
                 <button type="submit" name="action" value="approve" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
                   <span class="material-icons-outlined text-base"><?= e($approveIcon) ?></span> <?= e($approveLabel) ?>
                 </button>
+                <?php endif; ?>
                 <button type="submit" name="action" value="reject" class="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">
                   <span class="material-icons-outlined text-base"><?= e($rejectIcon) ?></span> <?= e($rejectLabel) ?>
                 </button>

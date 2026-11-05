@@ -99,6 +99,8 @@ function reqActionButtons(array $item): string {
         'chapter_change' => $sec('View History') . $green('Approve Change'),
         'profile_change' => $sec('View Details') . $green('Approve Change'),
         'profile_update' => $sec('View Changes') . $dark('Mark as Read'),
+        // Approval needs a Member ID and sends the payment email — only the Applications page does that.
+        'membership_application' => $sec('View Details') . '<a href="/admin/index.php?page=applications" class="inline-flex items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">Approve in Applications</a>',
         default          => $sec('View Details') . $green('Approve'),
     };
 }

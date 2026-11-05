@@ -39,6 +39,13 @@ if (in_array($action, ['reject', 'feedback'], true) && $message === '') {
     exit;
 }
 
+// Approving here would only flip the status: no Member ID and no payment email
+// with the bank details. Send admins to the Applications page, which does both.
+if ($type === PendingRequestsService::TYPE_MEMBERSHIP && $action === 'approve') {
+    header('Location: /admin/index.php?page=applications');
+    exit;
+}
+
 $result = PendingRequestsService::applyAction($type, $id, $action, $message, (int) ($user['id'] ?? 0));
 
 if (!$result['ok']) {
