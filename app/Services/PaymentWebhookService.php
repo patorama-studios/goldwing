@@ -918,6 +918,29 @@ class PaymentWebhookService
             }
         }
         NotificationService::dispatch('store_admin_new_order', $context);
+
+        // Treasurer-facing reconciliation email (separate from the general
+        // admin "new order" email so it reaches the treasurer even when they
+        // are not on the global admin list).
+        try {
+            $customerName = trim((string) ($order['customer_name'] ?? ''));
+            NotificationService::dispatch('store_treasurer_notification', [
+                'admin_emails'          => NotificationService::getTreasurerEmails(),
+                'member_id'             => $order['member_id'] ?? null,
+                'order_number'          => NotificationService::escape((string) $order['order_number']),
+                'customer_name'         => NotificationService::escape($customerName !== '' ? $customerName : '—'),
+                'customer_email'        => NotificationService::escape((string) ($order['customer_email'] ?? '—')),
+                'amount'                => 'A$' . number_format((float) ($order['total'] ?? 0), 2),
+                'payment_method'        => 'Stripe (card)',
+                'stripe_payment_intent' => NotificationService::escape($paymentIntentId !== '' ? $paymentIntentId : (string) ($order['stripe_payment_intent_id'] ?? '')),
+                'paid_at'               => date('j M Y g:ia'),
+                'items_html'            => $orderItemsHtml,
+                'totals_html'           => $totalsHtml,
+                'admin_link'            => BaseUrlService::buildUrl('/admin/store/orders/' . rawurlencode((string) $order['order_number'])),
+            ]);
+        } catch (\Throwable $e) {
+            error_log('[PaymentWebhookService] store treasurer notification failed: ' . $e->getMessage());
+        }
     }
 
     private static function invoiceExists(int $orderId): bool
