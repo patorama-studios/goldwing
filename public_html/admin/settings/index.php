@@ -1862,12 +1862,12 @@ require __DIR__ . '/../../../app/Views/partials/backend_head.php';
               </div>
 
               <!-- Member of the Year nomination recipient -->
-              <div class="bg-card-light rounded-2xl border border-gray-100 p-6">
+              <div id="moty-recipient" class="bg-card-light rounded-2xl border border-gray-100 p-6">
                 <div class="flex items-start gap-3">
                   <span class="material-icons-outlined text-slate-500">emoji_events</span>
                   <div class="min-w-0 flex-1">
                     <h2 class="font-display text-lg font-bold text-gray-900">Member of the Year nominations</h2>
-                    <p class="text-sm text-slate-500">Nomination submissions are emailed to this address. Separate multiple addresses with commas.</p>
+                    <p class="text-sm text-slate-500">Nominations are confidential: they are emailed only to this address and are not shown anywhere on the site, including the admin. Separate multiple addresses with commas.</p>
                     <input type="text" name="notify_moty_emails" value="<?= e($notifyMotyEmails) ?>"
                            class="mt-3 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-primary focus:border-primary"
                            placeholder="ausalper@gmail.com">

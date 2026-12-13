@@ -3199,7 +3199,8 @@ switch ($action) {
         $notificationKey = $metadata['notification_key'] ?? '';
         $context = $metadata['context'] ?? [];
         $blockedKeys = ['security_email_otp'];
-        if ($notificationKey === '' || !is_array($context) || in_array($notificationKey, $blockedKeys, true)) {
+        if ($notificationKey === '' || !is_array($context) || in_array($notificationKey, $blockedKeys, true)
+            || NotificationService::isConfidential((string) $notificationKey)) {
             redirectWithFlash($memberId, $tab, 'This email cannot be resent.', 'error');
         }
         $context['member_id'] = $memberId;

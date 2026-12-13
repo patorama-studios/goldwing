@@ -306,14 +306,6 @@ function access_control_default_registry(): array
             'roles' => ['admin', 'area_rep'],
         ],
         [
-            'page_key' => 'admin_member_of_year',
-            'label' => 'Member of the Year Submissions',
-            'path_pattern' => '/admin/member-of-the-year',
-            'match_type' => 'prefix',
-            'nav_group' => 'Admin',
-            'roles' => ['admin'],
-        ],
-        [
             'page_key' => 'admin_store',
             'label' => 'Store Admin',
             'path_pattern' => '/admin/store/*',

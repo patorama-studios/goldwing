@@ -138,7 +138,7 @@ It runs on public page renders in `public_html/index.php`, on notices in `/admin
 Three features bypass the library upload code but still write into `uploads/`:
 
 - **Wings Magazine** — `/admin/index.php?page=wings`. Same size/MIME settings, separate handler around `public_html/admin/index.php:1298`; URLs stored in `wings_issues.pdf_url` / `cover_image_url`.
-- **Fallen Wings / Member of the Year** — `/admin/member-of-the-year/` plus the handler at `public_html/admin/index.php:1055`. Writes to `uploads/fallen_wings/`, validates extension only (JPG/PNG/WEBP, PDF for tributes).
+- **Fallen Wings** — the handler at `public_html/admin/index.php:1055`. Writes to `uploads/fallen_wings/`, validates extension only (JPG/PNG/WEBP, PDF for tributes).
 - **AI page builder** — inserts `<img src="/uploads/…">` references that `syncIndex()` picks up.
 
 `syncIndex()` (the "Sync media index" button) walks `store_product_images`, `member_bikes`, `notices`/`events.attachment_url`, `wings_issues`, `files`, `settings_global` (logo/favicon/email_logo), `settings_user` (avatar_url), and every page's HTML, and registers anything pointing at `/uploads/…` that isn't already a `media` row.

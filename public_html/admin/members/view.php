@@ -3289,11 +3289,13 @@ require __DIR__ . '/../../../app/Views/partials/backend_head.php';
                       <?php else: ?>
                         <?php foreach ($timeline as $entry):
                           $metadata = is_array($entry['metadata'] ?? null) ? $entry['metadata'] : [];
+                          $metadata = \App\Services\NotificationService::redactLogMetadata($metadata);
                           $emailSnapshot = $metadata['email_snapshot'] ?? null;
                           $notificationKey = (string) ($metadata['notification_key'] ?? '');
                           $canResend = ($entry['action'] ?? '') === 'email.sent'
                                        && $notificationKey !== ''
-                                       && !in_array($notificationKey, ['security_email_otp'], true);
+                                       && !in_array($notificationKey, ['security_email_otp'], true)
+                                       && !\App\Services\NotificationService::isConfidential($notificationKey);
                           $source = (string) ($entry['source'] ?? 'activity');
                           $ip = (string) ($metadata['ip_address'] ?? '');
                           // Drop the bulky email_snapshot from the friendly-pair

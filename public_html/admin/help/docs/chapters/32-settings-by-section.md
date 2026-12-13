@@ -370,6 +370,7 @@ What it controls: the global From/Reply-To, admin recipient list, the in-app not
 | `notifications.from_email` | string | (from `config/app.php`) | Default sender address. Must end with `@goldwing.org.au`. |
 | `notifications.reply_to` | string | "" | Default Reply-To header. |
 | `notifications.admin_emails` | string | "" | Comma-or-newline list of admin recipients used by `NotificationService::getAdminEmails()`. |
+| `notifications.member_of_year_emails` | string | "ausalper@gmail.com" | The only recipient(s) of Member of the Year nominations (Mal Allen by default). Nominations are confidential and not viewable anywhere on the site. |
 | `notifications.weekly_digest_enabled` | bool | false | Enable the weekly admin digest cron. |
 | `notifications.event_reminders_enabled` | bool | true | Enable the event-reminder cron. |
 | `notifications.in_app_categories` | array | [] | Categories shown in the in-app notification bell. Persisted only — the bell-inbox feature is not yet wired, so the UI for this key is currently hidden. |

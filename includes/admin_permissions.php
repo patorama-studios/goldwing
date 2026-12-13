@@ -50,8 +50,6 @@ function admin_permission_registry(): array
             ['key' => 'admin.agm.refund', 'label' => 'Refund AGM registrations'],
         ],
         'Forms / Submissions' => [
-            ['key' => 'admin.member_of_year.view', 'label' => 'View Member of the Year submissions'],
-            ['key' => 'admin.member_of_year.manage', 'label' => 'Manage Member of the Year submissions'],
             ['key' => 'admin.forms.export', 'label' => 'Export form submissions'],
         ],
         'Awards' => [
@@ -133,8 +131,6 @@ function admin_default_role_permissions(): array
             'admin.requests.view',
             'admin.requests.action',
             'admin.members.view',
-            'admin.member_of_year.view',
-            'admin.member_of_year.manage',
             'admin.awards.view',
             'admin.awards.manage',
             'admin.events.manage',

@@ -11,7 +11,7 @@
       popover: {
         title: 'What the Notification Hub is for',
         description: "This is your admin <strong>inbox</strong>. " +
-                     "Every time a member does something that needs an admin decision — applying to join, asking to switch chapter, nominating someone for Member of the Year, submitting feedback — a request lands here. " +
+                     "Every time a member does something that needs an admin decision — applying to join, asking to switch chapter, submitting a Fallen Wings tribute or feedback — a request lands here. " +
                      "Nothing important slips through the cracks because every action is tracked from here.",
         side: 'bottom',
         align: 'start',
@@ -30,7 +30,7 @@
       element: '[data-tour="notif-hub-type-filters"]',
       popover: {
         title: 'Filter by what kind of request it is',
-        description: "Click any of these chips to see only one type of request — <strong>Chapter Change</strong>, <strong>Member of the Year</strong>, <strong>Beta Feedback</strong>, etc. Click <strong>All Notifications</strong> to clear the filter. The little number on each chip is how many of that type are waiting.",
+        description: "Click any of these chips to see only one type of request — <strong>Chapter Change</strong>, <strong>Fallen Wings</strong>, <strong>Beta Feedback</strong>, etc. Click <strong>All Notifications</strong> to clear the filter. The little number on each chip is how many of that type are waiting.",
         side: 'bottom',
         align: 'start',
       },

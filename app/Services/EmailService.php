@@ -295,6 +295,14 @@ class EmailService
 
     private static function log(string $to, string $subject, string $message, bool $sent, array $metadata = [], array $sender = []): void
     {
+        // Confidential emails (Member of the Year nominations) are logged as
+        // "sent / not sent" only: no body, no context, no snapshot, so their
+        // content can't be read anywhere on the site (e.g. a member's
+        // activity timeline in the admin).
+        if (!empty($metadata['confidential'])) {
+            $message = '[confidential — content not stored]';
+            unset($metadata['context']);
+        }
         $pdo = Database::connection();
         $stmt = $pdo->prepare('INSERT INTO email_log (recipient, subject, body, sent, created_at) VALUES (:recipient, :subject, :body, :sent, NOW())');
         $stmt->execute([
@@ -319,7 +327,8 @@ class EmailService
             'context' => $metadata['context'] ?? null,
             'resend_of' => $metadata['resend_of'] ?? null,
             'visibility' => $metadata['visibility'] ?? 'member',
-            'email_snapshot' => [
+            'confidential' => !empty($metadata['confidential']) ? true : null,
+            'email_snapshot' => !empty($metadata['confidential']) ? null : [
                 'subject' => $subject,
                 'body' => $message,
                 'from_name' => $sender['from_name'] ?? null,

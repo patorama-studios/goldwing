@@ -435,7 +435,7 @@ class AuditHubService
         $json = $row['metadata_json'] ?? null;
         if ($json === null || $json === '') return null;
         $decoded = json_decode((string) $json, true);
-        return json_last_error() === JSON_ERROR_NONE ? $decoded : null;
+        return json_last_error() === JSON_ERROR_NONE ? NotificationService::redactLogMetadata($decoded) : null;
     }
 
     /**

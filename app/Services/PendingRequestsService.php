@@ -14,7 +14,6 @@ class PendingRequestsService
 {
     public const TYPE_NOTICE              = 'notice';
     public const TYPE_EVENT               = 'event';
-    public const TYPE_MEMBER_OF_YEAR      = 'member_of_year';
     public const TYPE_FALLEN_WINGS        = 'fallen_wings';
     public const TYPE_CHAPTER_CHANGE      = 'chapter_change';
     public const TYPE_PROFILE_CHANGE      = 'profile_change';
@@ -52,7 +51,6 @@ class PendingRequestsService
             self::TYPE_FEEDBACK            => ['label' => 'Beta Feedback',          'icon' => 'feedback'],
             self::TYPE_NOTICE              => ['label' => 'Notice',                 'icon' => 'campaign'],
             self::TYPE_EVENT               => ['label' => 'Event',                  'icon' => 'event'],
-            self::TYPE_MEMBER_OF_YEAR      => ['label' => 'Member of the Year',     'icon' => 'emoji_events'],
             self::TYPE_FALLEN_WINGS        => ['label' => 'Fallen Wings',           'icon' => 'military_tech'],
             self::TYPE_CHAPTER_CHANGE      => ['label' => 'Chapter Change',         'icon' => 'swap_horiz'],
             self::TYPE_PROFILE_CHANGE      => ['label' => 'Profile Change',         'icon' => 'edit_note'],
@@ -91,7 +89,6 @@ class PendingRequestsService
             self::TYPE_FEEDBACK       => 'fetchFeedback',
             self::TYPE_NOTICE         => 'fetchNotices',
             self::TYPE_EVENT          => 'fetchEvents',
-            self::TYPE_MEMBER_OF_YEAR => 'fetchMemberOfYear',
             self::TYPE_FALLEN_WINGS   => 'fetchFallenWings',
             self::TYPE_CHAPTER_CHANGE => 'fetchChapterChange',
             self::TYPE_PROFILE_CHANGE => 'fetchProfileChange',
@@ -226,23 +223,6 @@ class PendingRequestsService
                     return self::row(self::TYPE_EVENT, $r['id'], $r['title'], $r['status'], $r['created_at'],
                         $r['submitter_name'], $r['submitter_email'],
                         ($r['start_at'] ? 'Starts ' . $r['start_at'] . ' · ' : '') . substr(strip_tags((string) $r['description']), 0, 140),
-                        $r);
-
-                case self::TYPE_MEMBER_OF_YEAR:
-                    $stmt = $pdo->prepare(
-                        "SELECT id, submitted_at, status, nominator_first_name, nominator_last_name, nominator_email,
-                                nominee_first_name, nominee_last_name, nominee_chapter, nomination_details,
-                                admin_notes, feedback_message
-                         FROM member_of_year_nominations WHERE id = :id LIMIT 1"
-                    );
-                    $stmt->execute(['id' => $id]);
-                    $r = $stmt->fetch();
-                    if (!$r) return null;
-                    $title = 'Nominee: ' . trim($r['nominee_first_name'] . ' ' . $r['nominee_last_name']);
-                    $submitter = trim($r['nominator_first_name'] . ' ' . $r['nominator_last_name']);
-                    return self::row(self::TYPE_MEMBER_OF_YEAR, $r['id'], $title, $r['status'], $r['submitted_at'],
-                        $submitter, $r['nominator_email'],
-                        'Chapter: ' . ($r['nominee_chapter'] ?? 'n/a') . ' · ' . substr((string) $r['nomination_details'], 0, 140),
                         $r);
 
                 case self::TYPE_FALLEN_WINGS:
@@ -643,31 +623,6 @@ class PendingRequestsService
         }, $rows);
     }
 
-    private static function fetchMemberOfYear(string $statusFilter): array
-    {
-        $pdo = Database::connection();
-        $statusWhere = '';
-        if ($statusFilter === 'pending') {
-            $statusWhere = "AND status = 'new'";
-        }
-        $sql = "SELECT id, submitted_at, status, nominator_first_name, nominator_last_name, nominator_email,
-                       nominee_first_name, nominee_last_name, nominee_chapter, nomination_details,
-                       admin_notes, feedback_message
-                FROM member_of_year_nominations
-                WHERE 1=1 $statusWhere
-                ORDER BY submitted_at DESC";
-        $stmt = $pdo->query($sql);
-        $rows = $stmt->fetchAll() ?: [];
-        return array_map(function ($r) {
-            $title = 'Nominee: ' . trim($r['nominee_first_name'] . ' ' . $r['nominee_last_name']);
-            $submitter = trim($r['nominator_first_name'] . ' ' . $r['nominator_last_name']);
-            return self::row(self::TYPE_MEMBER_OF_YEAR, $r['id'], $title, $r['status'], $r['submitted_at'],
-                $submitter, $r['nominator_email'],
-                'Chapter: ' . ($r['nominee_chapter'] ?? 'n/a') . ' · ' . substr((string) $r['nomination_details'], 0, 140),
-                $r);
-        }, $rows);
-    }
-
     private static function fetchFallenWings(string $statusFilter): array
     {
         $pdo = Database::connection();
@@ -1042,7 +997,6 @@ class PendingRequestsService
             self::TYPE_PROFILE_CHANGE => ['table' => 'member_profile_change_requests', 'pk' => 'id', 'enum' => 'upper'],
             self::TYPE_PROFILE_UPDATE => ['table' => 'member_profile_updates',      'pk' => 'id', 'enum' => 'info'],
             self::TYPE_MEMBERSHIP     => ['table' => 'membership_applications',     'pk' => 'id', 'enum' => 'upper'],
-            self::TYPE_MEMBER_OF_YEAR => ['table' => 'member_of_year_nominations',  'pk' => 'id', 'enum' => 'moy'],
             self::TYPE_STORE_ORDER    => ['table' => 'store_orders',                'pk' => 'id', 'enum' => 'store'],
             self::TYPE_MEMBERSHIP_PAYMENT => ['table' => 'orders',                  'pk' => 'id', 'enum' => 'membership_payment'],
             self::TYPE_FEEDBACK       => ['table' => 'beta_feedback',               'pk' => 'id', 'enum' => 'feedback'],
@@ -1182,13 +1136,6 @@ class PendingRequestsService
                 ]);
                 return;
             }
-        }
-
-        if ($enum === 'moy') {
-            $newMoy = $newStatus === 'approved' ? 'reviewed' : ($newStatus === 'rejected' ? 'reviewed' : 'new');
-            $sql = "UPDATE $table SET status = :s, feedback_message = :msg WHERE id = :id";
-            $pdo->prepare($sql)->execute(['s' => $newMoy, 'msg' => $message !== '' ? $message : null, 'id' => $id]);
-            return;
         }
 
         if ($enum === 'store') {
