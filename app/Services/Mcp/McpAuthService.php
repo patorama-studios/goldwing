@@ -80,10 +80,23 @@ class McpAuthService
         if (!$user) {
             return null;
         }
-        $user['roles'] = function_exists('normalize_access_roles')
-            ? normalize_access_roles(AuthService::getUserRoles($userId))
-            : AuthService::getUserRoles($userId);
+        $raw = AuthService::getUserRoles($userId);
+        // Role names exactly as stored, for the admin check: the site-wide
+        // aliases map other names (committee, treasurer…) onto 'admin', and
+        // those must not count here.
+        $user['role_names'] = array_values(array_map(fn ($r) => strtolower(trim((string) $r)), $raw));
+        $user['roles'] = function_exists('normalize_access_roles') ? normalize_access_roles($raw) : $raw;
         return $user;
+    }
+
+    /** Only people who hold the role named exactly 'admin' may use the connector. */
+    public const ADMIN_ROLE = 'admin';
+
+    public static function isAdmin(array $user): bool
+    {
+        // Needs the raw names from loadUser(); normalised roles can't tell a
+        // real admin from an alias, so without them the answer is no.
+        return in_array(self::ADMIN_ROLE, (array) ($user['role_names'] ?? []), true);
     }
 
     /**
@@ -110,6 +123,9 @@ class McpAuthService
         }
         if (isset($user['is_active']) && (int) $user['is_active'] !== 1) {
             return 'This account is disabled.';
+        }
+        if (!self::isAdmin($user)) {
+            return 'The AI Connector is for admins only. This account does not hold the admin role.';
         }
         if (!in_array(self::ROLE, (array) ($user['roles'] ?? []), true)) {
             return 'This account does not hold the AI Connector role.';

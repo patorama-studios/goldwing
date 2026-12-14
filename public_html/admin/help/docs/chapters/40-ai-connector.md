@@ -41,7 +41,7 @@ Signing in uses the normal Goldwing login and 2FA, then asks for your password a
 
 ### Who's allowed
 
-- **Using it:** people holding the `mcp_connector` role. What that role may do is set in the Role Builder, under the "AI Connector (MCP)" section. Untick "AI client can edit data" to make it read-only. Only the `mcp_connector` role's own ticks count; being an admin as well adds nothing.
+- **Using it:** admins only. A person needs **both** the `admin` role and the `mcp_connector` role. Giving the AI Connector role to someone who isn't an admin does nothing: they're refused at sign-in, and the AI Connector page flags them as "not an admin". Taking either role away stops their connection on its next call. Only the role actually named `admin` counts; names the site otherwise treats as admin (committee, treasurer and so on) don't. What that role may do is set in the Role Builder, under the "AI Connector (MCP)" section. Untick "AI client can edit data" to make it read-only. Only the `mcp_connector` role's own ticks count; being an admin as well adds nothing.
 - **Managing it:** roles with `admin.mcp.manage` (the admin role gets it from Migration 059). This covers the switches, the list of live connections, and **Revoke** / **Revoke all**.
 
 ### Where to find it
@@ -82,7 +82,7 @@ The endpoint code lives in `ai-connector/`, not `mcp/`. If `/mcp` were a real di
 ### Services (`app/Services/Mcp/`)
 
 - `McpPolicy`: pure rules. Table classes (blocked / readonly / readwrite), secret-column redaction (`password|secret|token|_encrypted|recovery_code|api_key|totp|fingerprint`), `settings_global` row rules, the read-only SQL guard, the redirect allow-list, and PKCE. Covered by `tests/test_mcp_policy.php`.
-- `McpAuthService`: clients, codes, tokens, eligibility (`mcp.enabled`, `is_active`, the role, `admin.mcp.connect`, the developer lockout, 2FA). Only SHA-256 hashes are stored. Effective scopes are re-checked **on every request** against the `mcp_connector` role's permissions.
+- `McpAuthService`: clients, codes, tokens, eligibility (`mcp.enabled`, `is_active`, the `admin` role (raw name, not the site-wide aliases), the `mcp_connector` role, `admin.mcp.connect`, the developer lockout, 2FA). Only SHA-256 hashes are stored. Effective scopes are re-checked **on every request** against the `mcp_connector` role's permissions.
 - `McpDataTools`: `list_tables`, `describe_table`, `get_rows`, `query`, `insert_row`, `update_row`, `delete_row`.
 - `McpLogTools`: `read_log`, `read_system_log`, `activity_summary`.
 - `McpMemberTools`: `get_member` (finds by id, number, email or name, then gathers related tables that exist on the site, through the same redaction) and `update_member` (field allowlist, validation, email uniqueness across members and logins, copies email and name to `users`, associates follow chapter changes; all in one transaction).
