@@ -56,6 +56,7 @@ Three places, depending on what you're trying to do:
 | **Notification Hub: approved / denied / feedback** | Webmaster actions a pending request | Submitter |
 | **Notification Hub: new request** | Member submits something needing review | Webmaster |
 | **New store order (admin copy)** | A paid store order comes in | Admin |
+| **Store order — treasurer notification** | A paid store order comes in | National Treasurer (email on the `national_treasurer` committee role; falls back to the admin list if none is set) |
 | **Admin security alerts** | FIM change, webhook failure, repeated failed login, refund created, member import/export, new admin device | Security alert recipient |
 | **New Wings issue** | An admin presses Send on Admin → Wings → Email to members | Every current member with an email address, minus anyone unticked or opted out |
 
@@ -211,6 +212,7 @@ Token substitution is intentionally naive — `{{member_name}}`, `{{order_number
 | `store_refund_processed` | `RefundService` issues a refund (Ch 17) | no |
 | `store_admin_order_placed` | Store checkout reaches payment step (admin, pre-pay) | no |
 | `store_admin_new_order` | New paid store order (admin only) | no |
+| `store_treasurer_notification` | New paid store order — reconciliation copy to the National Treasurer (`committee_roles.slug = national_treasurer`, fallback admin list) | no |
 | `request_approved/denied/feedback`, `webmaster_new_request` | Notification Hub actions | no |
 
 Renewal reminders are sent by `cron/send_renewal_reminders.php`, which calls `EmailService::send()` directly and additionally fires `SmsService::send()` for members with a phone number — see [Chapter 19 — Membership lifecycle](view.php?slug=19-membership-lifecycle).

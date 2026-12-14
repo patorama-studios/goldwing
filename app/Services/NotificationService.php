@@ -610,6 +610,41 @@ class NotificationService
                     'reply_to' => 'webmaster@goldwing.org.au',
                 ],
             ],
+            'store_treasurer_notification' => [
+                'label' => 'Store order — treasurer notification',
+                'description' => 'Sent to the National Treasurer (the email on the National Treasurer committee role) when a store order is paid, with the reconciliation details. Falls back to the admin recipients if no treasurer email is set.',
+                'trigger' => 'Stripe payment for a store order succeeds, or an admin marks a store order paid.',
+                'category' => 'payments',
+                'is_mandatory' => false,
+                'placeholders' => [
+                    'order_number', 'customer_name', 'customer_email', 'amount',
+                    'payment_method', 'stripe_payment_intent', 'paid_at',
+                    'items_html', 'totals_html', 'admin_link',
+                ],
+                'defaults' => [
+                    'enabled' => true,
+                    'recipient_mode' => 'admin',
+                    'custom_recipients' => '',
+                    'subject' => '[Store order paid] #{{order_number}} — {{customer_name}} — {{amount}}',
+                    'body' =>
+                        '<p>A store order has just been paid.</p>'
+                        . '<table style="border-collapse:collapse;font-family:Inter,Arial,sans-serif;font-size:14px;margin-top:12px;">'
+                        . '<tr><td style="padding:6px 12px 6px 0;color:#6b7280;">Order #</td><td style="padding:6px 0;"><strong>{{order_number}}</strong></td></tr>'
+                        . '<tr><td style="padding:6px 12px 6px 0;color:#6b7280;">Customer</td><td style="padding:6px 0;">{{customer_name}}</td></tr>'
+                        . '<tr><td style="padding:6px 12px 6px 0;color:#6b7280;">Email</td><td style="padding:6px 0;">{{customer_email}}</td></tr>'
+                        . '<tr><td style="padding:6px 12px 6px 0;color:#6b7280;">Amount paid</td><td style="padding:6px 0;"><strong>{{amount}}</strong></td></tr>'
+                        . '<tr><td style="padding:6px 12px 6px 0;color:#6b7280;">Paid</td><td style="padding:6px 0;">{{paid_at}}</td></tr>'
+                        . '<tr><td style="padding:6px 12px 6px 0;color:#6b7280;">Payment method</td><td style="padding:6px 0;">{{payment_method}}</td></tr>'
+                        . '<tr><td style="padding:6px 12px 6px 0;color:#6b7280;">Stripe PI</td><td style="padding:6px 0;font-family:monospace;font-size:12px;">{{stripe_payment_intent}}</td></tr>'
+                        . '</table>'
+                        . '{{items_html}}{{totals_html}}'
+                        . '<p style="margin-top:18px;"><a href="{{admin_link}}" style="display:inline-block;padding:10px 16px;background:#111827;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">View order in admin</a></p>'
+                        . '<p style="margin-top:24px;color:#6b7280;font-size:12px;">This is an automated notification. You can edit who receives it, and the content, in Admin → Settings → Notifications → Store order — treasurer notification.</p>',
+                    'from_name' => 'Australian Goldwing Association',
+                    'from_email' => 'no-reply@goldwing.org.au',
+                    'reply_to' => 'webmaster@goldwing.org.au',
+                ],
+            ],
             'store_refund_processed' => [
                 'label' => 'Store refund processed',
                 'description' => 'Sent to the customer when a store refund is processed.',
@@ -925,6 +960,26 @@ class NotificationService
             $emails = self::normalizeEmails(SettingsService::getGlobal('site.contact_email', ''));
         }
         return $emails;
+    }
+
+    /**
+     * Email(s) on the active National Treasurer committee role. Falls back to
+     * the admin recipients so the notification is never silently dropped.
+     */
+    public static function getTreasurerEmails(): array
+    {
+        try {
+            $pdo = Database::connection();
+            $stmt = $pdo->prepare("SELECT email FROM committee_roles WHERE slug = 'national_treasurer' AND is_active = 1 AND email IS NOT NULL AND email <> '' LIMIT 1");
+            $stmt->execute();
+            $emails = self::normalizeEmails((string) ($stmt->fetchColumn() ?: ''));
+            if ($emails) {
+                return $emails;
+            }
+        } catch (\Throwable $e) {
+            error_log('[NotificationService] treasurer email lookup failed: ' . $e->getMessage());
+        }
+        return self::getAdminEmails();
     }
 
     public static function escape(string $value): string
