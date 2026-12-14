@@ -53,7 +53,7 @@ the AI client.
    `/.well-known/oauth-protected-resource` and
    `/.well-known/oauth-authorization-server`, then registers itself
    (Dynamic Client Registration).
-3. Claude opens `https://goldwing.org.au/ai-connector/oauth/authorize.php` in your browser.
+3. Claude opens `https://goldwing.org.au/oauth/authorize` in your browser.
    * You sign in with the **normal Goldwing login, including 2FA**.
    * You pass **step-up** (re-enter your password or 2FA code) even if you
      were already signed in.
@@ -272,7 +272,8 @@ app/Services/Mcp/McpStoreTools.php    check_store_payment (Stripe retrieve calls
 app/Services/Mcp/McpServer.php        JSON-RPC 2.0 / MCP Streamable HTTP dispatcher
 public_html/ai-connector/index.php    the MCP endpoint (POST JSON-RPC), served at /mcp by a rewrite
 public_html/ai-connector/well-known.php  RFC 9728 + RFC 8414 metadata (/.well-known/* rewrites)
-public_html/ai-connector/oauth/*.php  register, authorize (uses the normal login + step-up), token, revoke
+public_html/ai-connector/oauth/*.php  register, authorize (uses the normal login + step-up), token, revoke;
+                                      served at /oauth/* without ".php" (the host challenges cookieless *.php requests)
 public_html/.htaccess                 /mcp and /.well-known rewrites (+ Authorization header passthrough)
 public_html/admin/help/docs/chapters/40-ai-connector.md  System Docs chapter
 public_html/admin/security/mcp.php    admin page: switches, connections, revoke, recent MCP activity
@@ -286,7 +287,7 @@ tests/test_mcp_integration.php        end-to-end against a throwaway local Maria
 * `tests/test_mcp_policy.php`: 101 pure checks covering table classes,
   redaction, settings rules, scopes, the SQL guard (UNION, CTE, executable
   comments, processlist and so on), redirect allow-list and PKCE.
-* `tests/test_mcp_integration.php`: 124 end-to-end checks against a throwaway
+* `tests/test_mcp_integration.php`: 125 end-to-end checks against a throwaway
   MariaDB. The first 88 ran under both `php -S` and **Apache with the real
   `.htaccess`**. The member and store-payment checks ran under `php -S`; they
   added no routes. Stripe verdicts are tested with faked Stripe answers, so

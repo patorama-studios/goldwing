@@ -19,4 +19,8 @@ if ($path === '/mcp' || $path === '/mcp/') {
     require __DIR__ . '/../public_html/ai-connector/index.php';
     return true;
 }
+if (preg_match('#^/oauth/(register|token|revoke|authorize)/?$#', $path, $m)) {
+    require __DIR__ . '/../public_html/ai-connector/oauth/' . $m[1] . '.php';
+    return true;
+}
 return false;

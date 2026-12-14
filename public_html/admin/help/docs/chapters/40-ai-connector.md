@@ -72,10 +72,10 @@ A remote MCP server (Streamable HTTP, stateless JSON responses) built into the P
 | `/mcp` | `public_html/ai-connector/index.php` (rewrite) | POST JSON-RPC. Bearer token required; a 401 carries `WWW-Authenticate: Bearer resource_metadata=…` |
 | `/.well-known/oauth-protected-resource` | `ai-connector/well-known.php?type=prm` | RFC 9728 |
 | `/.well-known/oauth-authorization-server` | `ai-connector/well-known.php?type=as` | RFC 8414 |
-| `/ai-connector/oauth/register.php` | | RFC 7591; public clients only; redirect allow-list; 30 per hour; unused clients are swept after a day |
-| `/ai-connector/oauth/authorize.php` | | Full bootstrap (session): login → `require_stepup()` → consent |
-| `/ai-connector/oauth/token.php` | | `authorization_code` / `refresh_token` |
-| `/ai-connector/oauth/revoke.php` | | RFC 7009 |
+| `/oauth/register` → `ai-connector/oauth/register.php` | | RFC 7591; public clients only; redirect allow-list; 30 per hour; unused clients are swept after a day |
+| `/oauth/authorize` → `ai-connector/oauth/authorize.php` | | Full bootstrap (session): login → `require_stepup()` → consent |
+| `/oauth/token` → `ai-connector/oauth/token.php` | | `authorization_code` / `refresh_token` |
+| `/oauth/revoke` → `ai-connector/oauth/revoke.php` | | RFC 7009 |
 
 The endpoint code lives in `ai-connector/`, not `mcp/`. If `/mcp` were a real directory, Apache's `DirectorySlash` would 301 `POST /mcp` to `/mcp/` before the rewrite runs, and MCP clients drop the body on a 301. The rewrite also copies the `Authorization` header into `HTTP_AUTHORIZATION`, because cPanel's PHP handlers often strip it. `mcp_bearer_token()` also reads `REDIRECT_HTTP_AUTHORIZATION`.
 
@@ -126,6 +126,7 @@ Migration 059 runs the same SQL as `database/migrations/2026_12_14_mcp_connector
 ### Gotchas
 
 - **`update_member` doesn't call `MemberRepository::update`.** That method resets every directory preference missing from its payload, which is right for the full member form but would wipe preferences on a one-field change. If you add a field to the admin member form, add it to `McpMemberTools::UPDATABLE` too.
+- **Never advertise a `.php` address to clients.** The host's bot protection answers any cookieless request for a `*.php` URL with a JavaScript challenge (HTTP 409 and a `humans_…` cookie). Claude's servers can't pass that, which shows up in Claude as "Couldn't register with … sign-in service". So `/mcp`, `/.well-known/*` and `/oauth/*` are extensionless rewrites in `public_html/.htaccess`, and `tests/test_mcp_integration.php` checks that the metadata never lists a `.php` endpoint.
 - **Two clocks.** `activity_log` and most tables are stamped by MySQL `NOW()`, but the connector's own token tables use PHP time. The write cap and relative log filters (`24h`) use the database clock. `whoami` shows both clocks.
 - **A replayed refresh token revokes the whole connection** (`mcp.refresh_reuse_detected`). A client that retries a refresh after a network error will have to sign in again.
 - **Step-up does not replay POSTs** (see Chapter 06), so saving the AI Connector page right after a step-up prompt needs a second click.

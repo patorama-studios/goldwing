@@ -18,4 +18,8 @@ ErrorDocument 404 /404.php
     RewriteCond %{HTTP:Authorization} .
     RewriteRule ^mcp/?$ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     RewriteRule ^mcp/?$ /ai-connector/index.php [L,QSA]
+    # OAuth endpoints get addresses without ".php": the host's bot protection
+    # answers cookieless requests for *.php with a JavaScript challenge
+    # (HTTP 409), which Claude's servers can't pass.
+    RewriteRule ^oauth/(register|token|revoke|authorize)/?$ /ai-connector/oauth/$1.php [L,QSA]
 </IfModule>
