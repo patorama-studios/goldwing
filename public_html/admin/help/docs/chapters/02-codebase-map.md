@@ -199,7 +199,7 @@ Top-level: `index.php`, `login.php`, `logout.php`, `apply.php`, `become-a-member
 | `pages/` | `builder.php`, `editor.php` — shims into page-builder. |
 | `requests/` | Pending-requests queue: `index.php`, `view.php`, `actions.php`. |
 | `applications/` | `view.php` for new-member applications. |
-| `member-of-the-year/` | Nomination admin. |
+| `member-of-the-year/` | Redirect only — nominations are confidential and emailed to the recipient set in Settings → Notifications. |
 | `help/` | This documentation viewer, tour validator/editor, help API endpoints. |
 
 #### `config/`

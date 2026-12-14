@@ -3,6 +3,38 @@ namespace App\Services;
 
 class NotificationService
 {
+    /**
+     * Notifications whose content must never be readable on the site
+     * (Member of the Year nominations go only to the configured recipient).
+     */
+    public const CONFIDENTIAL_KEYS = [
+        'member_of_year_nomination_receipt',
+        'member_of_year_nomination_admin',
+    ];
+
+    public static function isConfidential(string $key): bool
+    {
+        return in_array($key, self::CONFIDENTIAL_KEYS, true);
+    }
+
+    /**
+     * Strip content from a logged email's metadata when it belongs to a
+     * confidential notification. Also covers entries written before
+     * confidential logging existed.
+     */
+    public static function redactLogMetadata($metadata)
+    {
+        if (!is_array($metadata)) {
+            return $metadata;
+        }
+        $key = (string) ($metadata['notification_key'] ?? '');
+        if (!empty($metadata['confidential']) || ($key !== '' && self::isConfidential($key))) {
+            unset($metadata['context'], $metadata['email_snapshot']);
+            $metadata['confidential'] = true;
+        }
+        return $metadata;
+    }
+
     public static function definitions(): array
     {
         return [
@@ -821,7 +853,10 @@ class NotificationService
             'from_name' => $sender['from_name'],
             'from_email' => $sender['from_email'],
             'reply_to' => $sender['reply_to'],
-            'context' => $context,
+            // Confidential notifications (e.g. Member of the Year nominations)
+            // never keep their context or body in the logs.
+            'context' => !empty($options['confidential']) ? null : $context,
+            'confidential' => !empty($options['confidential']),
             'resend_of' => $options['resend_of'] ?? null,
             'visibility' => $visibility,
         ];

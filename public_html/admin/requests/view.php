@@ -124,7 +124,7 @@ function reqStatusBadge2(?string $status): string {
 
             <?php
               // Rich-text / long-form fields rendered with preserved HTML so they're readable.
-              $richFields  = ['message', 'content', 'description', 'tribute', 'nomination_details'];
+              $richFields  = ['message', 'content', 'description', 'tribute'];
               // Fields to omit from the compact metadata grid (shown elsewhere or internal noise).
               $skipMeta    = array_merge($richFields, [
                   'id', 'status', 'created_at', 'created_by', 'submitted_at',

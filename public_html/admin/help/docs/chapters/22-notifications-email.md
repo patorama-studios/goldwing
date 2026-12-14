@@ -34,7 +34,7 @@ Three places, depending on what you're trying to do:
 
 1. **Admin → Settings → Notifications** — every email template the site sends. Edit copy, change subject lines, toggle individual emails on/off, set per-template recipients, send a test.
 2. **Admin → Settings → Integrations** — SMTP credentials (host, port, username, password, encryption) and the choice of email provider.
-3. **Admin → Notification Hub** (`/admin/requests/`) — the in-app inbox for items needing a webmaster decision (noticeboard submissions, event proposals, Fallen Wings tributes, nominations). Not an email inbox — it's the admin "to-do" list.
+3. **Admin → Notification Hub** (`/admin/requests/`) — the in-app inbox for items needing a webmaster decision (noticeboard submissions, event proposals, Fallen Wings tributes). Member of the Year nominations are deliberately **not** here — see below. Not an email inbox — it's the admin "to-do" list.
 
 ### The emails the site sends
 
@@ -238,7 +238,7 @@ Admin → Wings → **Email to members** opens `/admin/wings-send.php?issue=<id>
 
 `SmsService::send($to, $message)` exists but **does not actually deliver SMS** — it inserts into `sms_log` and returns `true`. Wired into admin approval flows (`/admin/index.php`) and `cron/send_renewal_reminders.php`. To turn it on, swap the body for a Twilio / MessageBird HTTP call reading credentials from `integrations.*`.
 
-`/admin/requests/` (`PendingRequestsService`) is the in-app inbox for items needing a webmaster decision: noticeboard submissions, event proposals, Fallen Wings tributes, nominations. It is **not** an email queue — emails are dispatched separately via the `webmaster_new_request` / `request_approved` / `request_denied` / `request_feedback` templates from `/admin/requests/actions.php` when the admin clicks the action.
+`/admin/requests/` (`PendingRequestsService`) is the in-app inbox for items needing a webmaster decision: noticeboard submissions, event proposals, Fallen Wings tributes. It is **not** an email queue — emails are dispatched separately via the `webmaster_new_request` / `request_approved` / `request_denied` / `request_feedback` templates from `/admin/requests/actions.php` when the admin clicks the action.
 
 One hub type is **informational only**: "Details Updated" (`profile_update`, table `member_profile_updates`) logs member self-service profile edits — email, phone, postal address, privacy/directory flags — with old → new values. No approval is involved and no email is sent; the only action is "Mark as Read" (archive). It exists so the committee can review what changed before a CSV export or mail-out. Entries are written best-effort from the member portal's `update_profile` and `update_shipping` handlers via `PendingRequestsService::recordProfileUpdate()`.
 
@@ -303,3 +303,12 @@ One hub type is **informational only**: "Details Updated" (`profile_update`, tab
 - [17 — Refunds](view.php?slug=17-refunds) — `store_refund_processed` to the customer and `refund_created` security alert to admins.
 - [19 — Membership lifecycle](view.php?slug=19-membership-lifecycle) — which lifecycle events trigger which catalogue templates.
 - [31 — Settings architecture](view.php?slug=31-settings-architecture) — how `notifications.*` and `integrations.*` are stored, encrypted, and audited.
+
+## Member of the Year nominations are confidential
+
+Nominations from `/members/member-of-the-year` are emailed **only** to the address in **Admin → Settings → Notifications → Member of the Year nominations** (`notifications.member_of_year_emails`, default `ausalper@gmail.com` — Mal Allen). The nominator also gets their own receipt. Nobody else, admins included, can read a nomination on the site:
+
+- They are not in the Notification Hub, and the old `/admin/member-of-the-year` screens are gone (the URL now redirects to the setting). The `admin.member_of_year.*` permissions were removed.
+- Both nomination emails are dispatched with `'confidential' => true`. `EmailService` then logs them as recipient/subject/sent only — no body in `email_log`, no `context` or `email_snapshot` in `activity_log`.
+- `NotificationService::redactLogMetadata()` hides the content of any older nomination log entries in the member activity timeline and the Audit hub, and those entries can't be resent.
+- Rows are still saved in `member_of_year_nominations` (used to block duplicate nominations) but no admin page reads them.
