@@ -52,10 +52,12 @@ $connectorUrl = McpAuthService::resourceUrl();
 $holders = [];
 $activity = [];
 try {
-    $stmt = db()->prepare("SELECT u.id, u.name, u.email FROM users u
+    $stmt = db()->prepare("SELECT u.id, u.name, u.email,
+            EXISTS (SELECT 1 FROM user_roles ar JOIN roles rr ON rr.id = ar.role_id WHERE ar.user_id = u.id AND rr.name = :admin) AS is_admin
+        FROM users u
         JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
         WHERE r.name = :role ORDER BY u.name");
-    $stmt->execute(['role' => McpAuthService::ROLE]);
+    $stmt->execute(['role' => McpAuthService::ROLE, 'admin' => McpAuthService::ADMIN_ROLE]);
     $holders = $stmt->fetchAll();
     $stmt = db()->query("SELECT a.action, a.metadata, a.created_at, a.ip_address, u.name AS actor_name
         FROM activity_log a LEFT JOIN users u ON u.id = a.actor_id
@@ -142,10 +144,10 @@ require __DIR__ . '/../../../app/Views/partials/backend_head.php';
       <section class="rounded-2xl border border-gray-200 bg-white shadow-sm p-6 space-y-3">
         <h2 class="font-semibold text-gray-900">Who can connect</h2>
         <?php if (!$holders): ?>
-          <p class="text-sm text-gray-500">Nobody yet. Give someone the <strong>mcp_connector</strong> (AI Connector) role from their member profile → Roles. They also need 2FA.</p>
+          <p class="text-sm text-gray-500">Nobody yet. Give an admin the <strong>mcp_connector</strong> (AI Connector) role from their member profile → Roles. Only people who also hold the <strong>admin</strong> role can connect, and they need 2FA.</p>
         <?php else: ?>
           <ul class="text-sm text-gray-700 list-disc pl-5">
-            <?php foreach ($holders as $h): ?><li><?= e($h['name']) ?> <span class="text-gray-400"><?= e($h['email']) ?></span></li><?php endforeach; ?>
+            <?php foreach ($holders as $h): ?><li><?= e($h['name']) ?> <span class="text-gray-400"><?= e($h['email']) ?></span><?php if (!(int) $h['is_admin']): ?> <span class="text-red-600 font-medium">· not an admin, so can't connect</span><?php endif; ?></li><?php endforeach; ?>
           </ul>
           <p class="text-xs text-gray-500">What they can do comes from the role's permissions in the Role Builder (section "AI Connector (MCP)"). Untick "AI client can edit data" for a read-only connector.</p>
         <?php endif; ?>

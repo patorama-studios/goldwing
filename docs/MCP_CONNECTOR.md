@@ -12,9 +12,15 @@ the role, and turns it on under Admin → System → AI Connector.
 
 ## 1. Role and permissions
 
-A new role, **`mcp_connector`** ("AI Connector"), created by Migration 059. Only
-someone who holds this role can sign a connector in. Holding `admin` alone is
-not enough, so no existing admin gets MCP access by accident.
+A new role, **`mcp_connector`** ("AI Connector"), created by Migration 059.
+To sign a connector in, a person must hold **both**:
+
+* the **`admin`** role. It must be the role actually named `admin`. Names the
+  site otherwise treats as admin (committee, treasurer, membership_admin,
+  "super admin" and so on) don't count. A non-admin given the AI Connector
+  role is refused.
+* the **`mcp_connector`** role. Holding `admin` alone is not enough, so no
+  existing admin gets MCP access by accident.
 
 | Permission key | What it allows | `mcp_connector` | `admin` |
 |---|---|:-:|:-:|
@@ -30,7 +36,7 @@ not enough, so no existing admin gets MCP access by accident.
   well grants the connector nothing extra.
 * What a token can do is decided **on every request**. It is the scopes
   approved at sign-in, narrowed by the permissions the person holds *now*. If
-  the role is taken away, the account is disabled, or the developer access
+  either role is taken away, the account is disabled, or the developer access
   window closes, the very next call fails.
 * Two site-wide switches (category `mcp` in Settings) sit above all of this:
   `mcp.enabled` (off by default) and `mcp.write_enabled` (off by default).
@@ -280,7 +286,7 @@ tests/test_mcp_integration.php        end-to-end against a throwaway local Maria
 * `tests/test_mcp_policy.php`: 101 pure checks covering table classes,
   redaction, settings rules, scopes, the SQL guard (UNION, CTE, executable
   comments, processlist and so on), redirect allow-list and PKCE.
-* `tests/test_mcp_integration.php`: 119 end-to-end checks against a throwaway
+* `tests/test_mcp_integration.php`: 124 end-to-end checks against a throwaway
   MariaDB. The first 88 ran under both `php -S` and **Apache with the real
   `.htaccess`**. The member and store-payment checks ran under `php -S`; they
   added no routes. Stripe verdicts are tested with faked Stripe answers, so
@@ -304,6 +310,7 @@ tests/test_mcp_integration.php        end-to-end against a throwaway local Maria
    three `mcp_oauth_*` tables and the `mcp_connector` role, and adds
    `admin.mcp.manage` to `admin`. It changes no member data.
 3. Give your own account the **AI Connector** role (member profile → Roles).
+   Your account must also hold the **admin** role.
 4. Admin → System → AI Connector: turn on **Enable connector**. Leave
    **Allow edits** off until you have tried it read-only.
 5. In Claude → Settings → Connectors → Add custom connector, enter

@@ -91,14 +91,26 @@ if ($userId === 0) {
     $userId = (int) $pdo->lastInsertId();
 }
 $pdo->prepare('UPDATE users SET is_active = 1 WHERE id = :u')->execute(['u' => $userId]);
-// Start each run clean: only the mcp_connector role, no earlier row-change log.
+// Start each run clean: no roles yet, no earlier row-change log.
 $pdo->prepare('DELETE FROM user_roles WHERE user_id = :u')->execute(['u' => $userId]);
 $pdo->prepare("DELETE FROM activity_log WHERE actor_id = :u AND action LIKE 'mcp.row_%'")->execute(['u' => $userId]);
 $roleId = (int) $pdo->query("SELECT id FROM roles WHERE name = 'mcp_connector'")->fetchColumn();
 $pdo->prepare("UPDATE role_permissions SET allowed = 1 WHERE role_id = :r")->execute(['r' => $roleId]);
 $pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (:u, :r)')->execute(['u' => $userId, 'r' => $roleId]);
 $pdo->prepare("INSERT INTO email_log (recipient, subject, body, sent, created_at) VALUES ('member@example.test', 'Your renewal is due', '<p>Hello</p>', 0, NOW())")->execute();
-$check('test user has mcp_connector', McpAuthService::eligibilityProblem(McpAuthService::loadUser($userId)) === null, McpAuthService::eligibilityProblem(McpAuthService::loadUser($userId)));
+$problem = McpAuthService::eligibilityProblem(McpAuthService::loadUser($userId));
+$check('connector role alone is not enough (not an admin)', $problem !== null && str_contains($problem, 'admins only'), $problem);
+// An alias that the site treats as admin elsewhere (committee) doesn't count.
+$pdo->exec("INSERT IGNORE INTO roles (name, slug, description, created_at, updated_at) VALUES ('committee', 'committee', 'test alias role', NOW(), NOW())");
+$committeeRoleId = (int) $pdo->query("SELECT id FROM roles WHERE name = 'committee'")->fetchColumn();
+$pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (:u, :r)')->execute(['u' => $userId, 'r' => $committeeRoleId]);
+$problem = McpAuthService::eligibilityProblem(McpAuthService::loadUser($userId));
+$check('committee (an admin alias) is not enough', $problem !== null && str_contains($problem, 'admins only'), $problem);
+$pdo->prepare('DELETE FROM user_roles WHERE user_id = :u AND role_id = :r')->execute(['u' => $userId, 'r' => $committeeRoleId]);
+$pdo->exec("DELETE FROM roles WHERE name = 'committee' AND description = 'test alias role'");
+$adminRoleId = (int) $pdo->query("SELECT id FROM roles WHERE name = 'admin'")->fetchColumn();
+$pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (:u, :r)')->execute(['u' => $userId, 'r' => $adminRoleId]);
+$check('test user (admin + mcp_connector) is eligible', McpAuthService::eligibilityProblem(McpAuthService::loadUser($userId)) === null, McpAuthService::eligibilityProblem(McpAuthService::loadUser($userId)));
 
 // ── Discovery ────────────────────────────────────────────────────────────
 $r = http('GET', $base . '/.well-known/oauth-protected-resource');
@@ -454,6 +466,10 @@ $check('back on → 200', $rpc('ping')['status'] === 200);
 $pdo->prepare('DELETE FROM user_roles WHERE user_id = :u AND role_id = :r')->execute(['u' => $userId, 'r' => $roleId]);
 $check('role removed → 401', $rpc('ping')['status'] === 401);
 $pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (:u, :r)')->execute(['u' => $userId, 'r' => $roleId]);
+$pdo->prepare('DELETE FROM user_roles WHERE user_id = :u AND role_id = :r')->execute(['u' => $userId, 'r' => $adminRoleId]);
+$check('admin role removed → 401 on the next call', $rpc('ping')['status'] === 401);
+$pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (:u, :r)')->execute(['u' => $userId, 'r' => $adminRoleId]);
+$check('admin role back → 200', $rpc('ping')['status'] === 200);
 $pdo->prepare('UPDATE users SET is_active = 0 WHERE id = :u')->execute(['u' => $userId]);
 $check('account disabled → 401', $rpc('ping')['status'] === 401);
 $pdo->prepare('UPDATE users SET is_active = 1 WHERE id = :u')->execute(['u' => $userId]);
