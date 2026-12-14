@@ -89,6 +89,7 @@ $items = [
     // SYSTEM
     ['key' => 'settings', 'group' => 'System', 'label' => 'Settings', 'icon' => 'settings', 'href' => '/admin/settings/index.php', 'permission_any' => $settingsPermissions],
     ['key' => 'audit-hub', 'group' => 'System', 'label' => 'Audit Hub', 'icon' => 'receipt_long', 'href' => '/admin/audit/', 'permission' => 'admin.logs.view'],
+    ['key' => 'ai-connector', 'group' => 'System', 'label' => 'AI Connector', 'icon' => 'hub', 'href' => '/admin/security/mcp.php', 'permission' => 'admin.mcp.manage'],
     ['key' => 'ai-editor', 'group' => 'System', 'label' => 'AI Page Builder', 'icon' => 'smart_toy', 'href' => '/admin/page-builder', 'permission' => 'admin.ai_page_builder.access'],
     ['key' => 'help-validator', 'group' => 'System', 'label' => 'Tour Validator', 'icon' => 'fact_check', 'href' => '/admin/help/validator.php', 'badge' => $tourAttentionCount],
     ['key' => 'help-docs', 'group' => 'System', 'label' => 'System Docs', 'icon' => 'menu_book', 'href' => '/admin/help/docs/'],

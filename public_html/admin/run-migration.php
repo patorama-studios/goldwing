@@ -4424,6 +4424,43 @@ if ($alreadyRun) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Migration 059 — AI Connector (MCP) (Dec 2026). Creates the three OAuth tables
+// (mcp_oauth_clients / _codes / _tokens), the mcp_connector role with
+// "Connect an AI client", "read logs" and "edit data", and gives the admin role
+// "Manage AI Connector". Touches no member data. The connector itself stays
+// OFF (settings mcp.enabled / mcp.write_enabled default to false) until a
+// webmaster turns it on under Admin → System → AI Connector. Same SQL as
+// database/migrations/2026_12_14_mcp_connector.sql.
+// ─────────────────────────────────────────────────────────────────────────────
+$migrationKey = 'migration_059_mcp_connector';
+$alreadyRun   = SettingsService::getGlobal('migrations.' . $migrationKey, false);
+
+if ($alreadyRun) {
+    $results[] = ['label' => 'Migration 059 — AI Connector (MCP)', 'status' => 'skipped', 'note' => 'Already applied.'];
+} else {
+    $pdo   = db();
+    $ok    = true;
+    $notes = [];
+    try {
+        $sql = (string) file_get_contents(__DIR__ . '/../../database/migrations/2026_12_14_mcp_connector.sql');
+        // Strip comment lines, then run statement by statement.
+        $sql = preg_replace('/^\s*--.*$/m', '', $sql);
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+            $pdo->exec($statement);
+        }
+        $notes[] = 'mcp_oauth_* tables, mcp_connector role and permissions ready.';
+    } catch (\Throwable $e) {
+        $ok = false;
+        $notes[] = 'Error: ' . $e->getMessage();
+    }
+    if ($ok) {
+        SettingsService::setGlobal((int) $user['id'], 'migrations.' . $migrationKey, true);
+        $notes[] = 'The connector is still OFF: give someone the AI Connector role, then Admin → System → AI Connector.';
+    }
+    $results[] = ['label' => 'Migration 059 — AI Connector (MCP)', 'status' => $ok ? 'applied' : 'error', 'note' => implode(' ', $notes)];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Add future migrations above this line in the same pattern.
 // ─────────────────────────────────────────────────────────────────────────────
 

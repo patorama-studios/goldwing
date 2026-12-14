@@ -69,6 +69,14 @@ function admin_permission_registry(): array
             ['key' => 'admin.logs.view', 'label' => 'View logs'],
             ['key' => 'admin.integrations.manage', 'label' => 'Manage integrations'],
         ],
+        // AI Connector (MCP): see docs/MCP_CONNECTOR.md. connect/logs/write
+        // only work for someone who also holds the mcp_connector role.
+        'AI Connector (MCP)' => [
+            ['key' => 'admin.mcp.connect', 'label' => 'Connect an AI client and read data'],
+            ['key' => 'admin.mcp.logs', 'label' => 'AI client can read activity and logs'],
+            ['key' => 'admin.mcp.write', 'label' => 'AI client can edit data'],
+            ['key' => 'admin.mcp.manage', 'label' => 'Manage AI Connector settings and connections'],
+        ],
     ];
 }
 
@@ -109,7 +117,9 @@ function admin_default_role_permissions(): array
 {
     $all = admin_permission_keys();
 
-    $admin = $all;
+    // Admins manage the AI Connector but don't use it by default: using it
+    // takes the separate mcp_connector role, so its scopes are opt-in.
+    $admin = array_values(array_diff($all, ['admin.mcp.connect', 'admin.mcp.logs', 'admin.mcp.write']));
 
     return [
         'admin' => $admin,
@@ -152,6 +162,12 @@ function admin_default_role_permissions(): array
         // Seeded by Migration 057; the Wings page + Email to members only.
         'wings_distributor' => [
             'admin.wings_magazine.manage',
+        ],
+        // Seeded by Migration 059; AI Connector (MCP) sign-in and scopes.
+        'mcp_connector' => [
+            'admin.mcp.connect',
+            'admin.mcp.logs',
+            'admin.mcp.write',
         ],
     ];
 }

@@ -349,13 +349,21 @@ class AuditHubService
         $where = [];
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
-            $where[] = '(actor_name LIKE :__search OR actor_email LIKE :__search OR action LIKE :__search OR details_text LIKE :__search OR metadata_json LIKE :__search)';
-            $params['__search'] = '%' . $search . '%';
+            // Native prepares (Database.php) refuse a repeated named
+            // placeholder (HY093), so each column gets its own copy.
+            $cols = ['actor_name', 'actor_email', 'action', 'details_text', 'metadata_json'];
+            $or = [];
+            foreach ($cols as $i => $col) {
+                $or[] = "{$col} LIKE :__search{$i}";
+                $params['__search' . $i] = '%' . $search . '%';
+            }
+            $where[] = '(' . implode(' OR ', $or) . ')';
         }
         $actor = trim((string) ($filters['actor'] ?? ''));
         if ($actor !== '') {
-            $where[] = '(actor_name LIKE :__actor OR actor_email LIKE :__actor)';
-            $params['__actor'] = '%' . $actor . '%';
+            $where[] = '(actor_name LIKE :__actor0 OR actor_email LIKE :__actor1)';
+            $params['__actor0'] = '%' . $actor . '%';
+            $params['__actor1'] = '%' . $actor . '%';
         }
         $action = trim((string) ($filters['action'] ?? ''));
         if ($action !== '') {

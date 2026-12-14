@@ -7,3 +7,15 @@ ErrorDocument 404 /404.php
 <FilesMatch "^pitch-assets/">
     Header set X-Robots-Tag "noindex, nofollow"
 </FilesMatch>
+
+# AI Connector (MCP): OAuth discovery documents and the connector URL /mcp,
+# served from /ai-connector/ (/mcp itself must not be a directory, or Apache
+# 301-redirects POST /mcp to /mcp/). See docs/MCP_CONNECTOR.md.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^\.well-known/oauth-protected-resource(/mcp/?)?$ /ai-connector/well-known.php?type=prm [L,QSA]
+    RewriteRule ^\.well-known/oauth-authorization-server/?$ /ai-connector/well-known.php?type=as [L,QSA]
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule ^mcp/?$ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    RewriteRule ^mcp/?$ /ai-connector/index.php [L,QSA]
+</IfModule>

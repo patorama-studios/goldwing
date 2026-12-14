@@ -32,6 +32,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           header('Location: /member/2fa_enroll.php');
           exit;
         }
+        // Signing in to connect an AI client (MCP): go back to its consent page.
+        $mcpReturn = (string) ($_SESSION['mcp_authorize_return'] ?? '');
+        if (str_starts_with($mcpReturn, '/ai-connector/oauth/authorize.php?')) {
+          header('Location: ' . $mcpReturn);
+          exit;
+        }
         $user = current_user();
         $adminRoles = ['admin', 'area_rep', 'store_manager'];
         $isAdmin = false;
