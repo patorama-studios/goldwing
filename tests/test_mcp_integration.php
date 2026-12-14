@@ -118,7 +118,9 @@ $check('PRM served', $r['status'] === 200 && ($r['json']['resource'] ?? '') === 
 $check('PRM names this site as AS', ($r['json']['authorization_servers'][0] ?? '') === $base);
 $r = http('GET', $base . '/.well-known/oauth-authorization-server');
 $check('AS metadata served', $r['status'] === 200 && ($r['json']['code_challenge_methods_supported'] ?? []) === ['S256'], $r['body']);
-$check('AS token endpoint', ($r['json']['token_endpoint'] ?? '') === $base . '/ai-connector/oauth/token.php');
+$check('AS token endpoint', ($r['json']['token_endpoint'] ?? '') === $base . '/oauth/token');
+$eps = array_filter([$r['json']['authorization_endpoint'] ?? '', $r['json']['token_endpoint'] ?? '', $r['json']['registration_endpoint'] ?? '', $r['json']['revocation_endpoint'] ?? '']);
+$check('no advertised endpoint ends in .php (host bot protection challenges *.php)', count($eps) === 4 && !array_filter($eps, fn ($e) => str_contains($e, '.php')), $eps);
 
 // ── Unauthenticated /mcp ─────────────────────────────────────────────────
 $r = http('POST', $base . '/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => []]);
@@ -130,10 +132,10 @@ $r = http('GET', $base . '/mcp');
 $check('GET /mcp → 405', $r['status'] === 405);
 
 // ── Registration ─────────────────────────────────────────────────────────
-$r = http('POST', $base . '/ai-connector/oauth/register.php', ['client_name' => 'Evil', 'redirect_uris' => ['https://evil.example/cb'], 'token_endpoint_auth_method' => 'none']);
+$r = http('POST', $base . '/oauth/register', ['client_name' => 'Evil', 'redirect_uris' => ['https://evil.example/cb'], 'token_endpoint_auth_method' => 'none']);
 $check('evil redirect refused at registration', $r['status'] === 400, $r['body']);
 $redirect = 'http://localhost:53682/callback';
-$r = http('POST', $base . '/ai-connector/oauth/register.php', ['client_name' => 'Claude Code (test)', 'redirect_uris' => [$redirect], 'token_endpoint_auth_method' => 'none']);
+$r = http('POST', $base . '/oauth/register', ['client_name' => 'Claude Code (test)', 'redirect_uris' => [$redirect], 'token_endpoint_auth_method' => 'none']);
 $check('client registered', $r['status'] === 201 && str_starts_with($r['json']['client_id'] ?? '', 'mcp_'), $r['body']);
 $clientId = (string) ($r['json']['client_id'] ?? '');
 
@@ -141,33 +143,33 @@ $clientId = (string) ($r['json']['client_id'] ?? '');
 $verifier = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
 $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
 $q = ['response_type' => 'code', 'client_id' => $clientId, 'redirect_uri' => $redirect, 'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'state' => 'xyz', 'resource' => $base . '/mcp'];
-$r = http('GET', $base . '/ai-connector/oauth/authorize.php?' . http_build_query(['client_id' => 'mcp_nope'] + $q));
+$r = http('GET', $base . '/oauth/authorize?' . http_build_query(['client_id' => 'mcp_nope'] + $q));
 $check('authorize: unknown client shows error, no redirect', $r['status'] === 400 && !isset($r['headers']['location']), $r['status']);
-$r = http('GET', $base . '/ai-connector/oauth/authorize.php?' . http_build_query(['redirect_uri' => 'http://localhost:1/other'] + $q));
+$r = http('GET', $base . '/oauth/authorize?' . http_build_query(['redirect_uri' => 'http://localhost:1/other'] + $q));
 $check('authorize: unregistered redirect refused, no redirect', $r['status'] === 400 && !isset($r['headers']['location']), $r['status']);
-$r = http('GET', $base . '/ai-connector/oauth/authorize.php?' . http_build_query(['code_challenge_method' => 'plain'] + $q));
+$r = http('GET', $base . '/oauth/authorize?' . http_build_query(['code_challenge_method' => 'plain'] + $q));
 $check('authorize: plain PKCE bounced with error', $r['status'] === 302 && str_contains($r['headers']['location'] ?? '', 'error=invalid_request') && str_contains($r['headers']['location'] ?? '', 'state=xyz'), $r['headers']['location'] ?? $r['status']);
-$r = http('GET', $base . '/ai-connector/oauth/authorize.php?' . http_build_query($q));
+$r = http('GET', $base . '/oauth/authorize?' . http_build_query($q));
 $check('authorize: not signed in → login page', $r['status'] === 302 && ($r['headers']['location'] ?? '') === '/login.php', $r['headers']['location'] ?? $r['status']);
 
 // ── Token exchange (consent simulated: authorize.php issues the code) ────
 $resource = McpAuthService::resourceUrl();
 $code = McpAuthService::issueCode($clientId, $userId, $redirect, $challenge, ['db:read', 'logs:read', 'db:write'], $resource);
-$r = http('POST', $base . '/ai-connector/oauth/token.php', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier . 'x'], [], true);
+$r = http('POST', $base . '/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier . 'x'], [], true);
 $check('wrong PKCE verifier refused', $r['status'] === 400 && ($r['json']['error'] ?? '') === 'invalid_grant', $r['body']);
-$r = http('POST', $base . '/ai-connector/oauth/token.php', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier], [], true);
+$r = http('POST', $base . '/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier], [], true);
 $check('code is single-use even after a failed attempt', $r['status'] === 400, $r['body']);
 $code = McpAuthService::issueCode($clientId, $userId, $redirect, $challenge, ['db:read', 'logs:read', 'db:write'], $resource);
-$r = http('POST', $base . '/ai-connector/oauth/token.php', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => 'http://localhost:9/x', 'code_verifier' => $verifier], [], true);
+$r = http('POST', $base . '/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => 'http://localhost:9/x', 'code_verifier' => $verifier], [], true);
 $check('mismatched redirect_uri refused', $r['status'] === 400, $r['body']);
 $code = McpAuthService::issueCode($clientId, $userId, $redirect, $challenge, ['db:read', 'logs:read', 'db:write'], $resource);
-$r = http('POST', $base . '/ai-connector/oauth/token.php', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier, 'resource' => $resource], [], true);
+$r = http('POST', $base . '/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier, 'resource' => $resource], [], true);
 $check('tokens issued', $r['status'] === 200 && !empty($r['json']['access_token']) && !empty($r['json']['refresh_token']), $r['body']);
 $access = (string) ($r['json']['access_token'] ?? '');
 $refresh = (string) ($r['json']['refresh_token'] ?? '');
 $stored = $pdo->query('SELECT access_hash FROM mcp_oauth_tokens ORDER BY id DESC LIMIT 1')->fetchColumn();
 $check('only the token hash is stored', $stored === hash('sha256', $access) && $stored !== $access);
-$r = http('POST', $base . '/ai-connector/oauth/token.php', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier], [], true);
+$r = http('POST', $base . '/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier], [], true);
 $check('code replay refused', $r['status'] === 400);
 
 $id = 0;
@@ -434,10 +436,10 @@ $check('daily write limit enforced', $u['error'] && str_contains($u['text'], 'li
 SettingsService::setGlobal(1, 'mcp.daily_write_limit', 500);
 
 // ── Refresh rotation + reuse detection ───────────────────────────────────
-$r = http('POST', $base . '/ai-connector/oauth/token.php', ['grant_type' => 'refresh_token', 'client_id' => $clientId, 'refresh_token' => $refresh], [], true);
+$r = http('POST', $base . '/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $clientId, 'refresh_token' => $refresh], [], true);
 $check('refresh issues new pair', $r['status'] === 200 && ($r['json']['refresh_token'] ?? $refresh) !== $refresh, $r['body']);
 $newAccess = (string) ($r['json']['access_token'] ?? '');
-$r = http('POST', $base . '/ai-connector/oauth/token.php', ['grant_type' => 'refresh_token', 'client_id' => $clientId, 'refresh_token' => $refresh], [], true);
+$r = http('POST', $base . '/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $clientId, 'refresh_token' => $refresh], [], true);
 $check('old refresh token replay refused', $r['status'] === 400);
 $access = $newAccess;
 $r = $rpc('ping');
@@ -448,13 +450,13 @@ $check('reuse logged', $reuse >= 1);
 // ── Revocation, kill switch, role removal ────────────────────────────────
 $mint = function () use ($clientId, $userId, $redirect, $challenge, $verifier, $resource, $base): array {
     $code = McpAuthService::issueCode($clientId, $userId, $redirect, $challenge, ['db:read'], $resource);
-    $r = http('POST', $base . '/ai-connector/oauth/token.php', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier], [], true);
+    $r = http('POST', $base . '/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'code' => $code, 'redirect_uri' => $redirect, 'code_verifier' => $verifier], [], true);
     return $r['json'] ?? [];
 };
 $tok = $mint();
 $access = (string) ($tok['access_token'] ?? '');
 $check('read-only grant: no write tools', !in_array('insert_row', array_column($rpc('tools/list')['json']['result']['tools'] ?? [], 'name'), true));
-http('POST', $base . '/ai-connector/oauth/revoke.php', ['token' => (string) ($tok['refresh_token'] ?? '')], [], true);
+http('POST', $base . '/oauth/revoke', ['token' => (string) ($tok['refresh_token'] ?? '')], [], true);
 $check('RFC 7009 revoke works', $rpc('ping')['status'] === 401);
 
 $tok = $mint();

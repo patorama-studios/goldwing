@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         // Signing in to connect an AI client (MCP): go back to its consent page.
         $mcpReturn = (string) ($_SESSION['mcp_authorize_return'] ?? '');
-        if (str_starts_with($mcpReturn, '/ai-connector/oauth/authorize.php?')) {
+        if ((str_starts_with($mcpReturn, '/oauth/authorize?') || str_starts_with($mcpReturn, '/ai-connector/oauth/authorize.php?'))) {
           header('Location: ' . $mcpReturn);
           exit;
         }

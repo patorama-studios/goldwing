@@ -116,7 +116,8 @@ if (strlen($req['state']) > 500) {
 // ── 2. Signed in? (normal login, with its 2FA) ──
 $sessionUser = current_user();
 if (!$sessionUser) {
-    $_SESSION['mcp_authorize_return'] = $_SERVER['REQUEST_URI'] ?? '/';
+    // Always come back through the extensionless address (see .htaccess).
+    $_SESSION['mcp_authorize_return'] = '/oauth/authorize?' . (string) ($_SERVER['QUERY_STRING'] ?? '');
     header('Location: /login.php');
     exit;
 }
@@ -135,7 +136,7 @@ if ($problem !== null) {
 
 // ── 4. Fresh proof of identity (step-up), even if already signed in ──
 // stepup.php returns to this URL afterwards (and replays a consent POST).
-require_stepup('/ai-connector/oauth/authorize.php?' . http_build_query(array_filter($req, fn ($v) => $v !== '')));
+require_stepup('/oauth/authorize?' . http_build_query(array_filter($req, fn ($v) => $v !== '')));
 
 $settings = McpAuthService::settings();
 $requested = McpPolicy::normaliseScopes($req['scope']);
@@ -185,7 +186,7 @@ ob_start();
 <h1>Connect an AI client to Goldwing</h1>
 <p><strong><?= e($client['client_name']) ?></strong> wants to act as <strong><?= e($user['name']) ?></strong> (<?= e($user['email']) ?>) on this website.</p>
 <p class="muted">It will return to <code><?= e($host) ?></code>. Only approve this if you just started connecting from your AI app.</p>
-<form method="post" action="/ai-connector/oauth/authorize.php">
+<form method="post" action="/oauth/authorize">
   <input type="hidden" name="csrf_token" value="<?= e(Csrf::token()) ?>">
   <input type="hidden" name="request" value="<?= e($nonce) ?>">
   <?php foreach ($available as $scope): [$label, $help] = $labels[$scope]; ?>

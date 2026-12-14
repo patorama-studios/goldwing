@@ -26,10 +26,11 @@ if (($_GET['type'] ?? '') === 'prm') {
 
 mcp_json_response([
     'issuer' => $base,
-    'authorization_endpoint' => $base . '/ai-connector/oauth/authorize.php',
-    'token_endpoint' => $base . '/ai-connector/oauth/token.php',
-    'registration_endpoint' => $base . '/ai-connector/oauth/register.php',
-    'revocation_endpoint' => $base . '/ai-connector/oauth/revoke.php',
+    // Extensionless on purpose: see the /oauth/ rewrite in public_html/.htaccess.
+    'authorization_endpoint' => $base . '/oauth/authorize',
+    'token_endpoint' => $base . '/oauth/token',
+    'registration_endpoint' => $base . '/oauth/register',
+    'revocation_endpoint' => $base . '/oauth/revoke',
     'response_types_supported' => ['code'],
     'grant_types_supported' => ['authorization_code', 'refresh_token'],
     'code_challenge_methods_supported' => ['S256'],
