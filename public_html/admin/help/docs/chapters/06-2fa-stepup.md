@@ -208,6 +208,9 @@ Email-OTP rate-limit knobs (`MAX_ATTEMPTS`, `RESEND_DELAY_SECONDS`, `EXPIRY_MINU
 
 ### Gotchas
 
+- **Step-up does not replay the form that triggered it.** `require_stepup()` stashes the POST in `$_SESSION['stepup_replay']`, and `stepup.php` defines `stepup_finish()` to replay it, but the success path still does a plain redirect without calling it. So after a step-up prompt, a step-up-protected form (refunds, settings, the AI Connector page) has to be submitted again.
+- **The AI Connector's consent page always asks for step-up**, even straight after login, and `2fa_verify.php` returns to it when the login began there. See [Chapter 40](view.php?slug=40-ai-connector).
+
 - **Lost authenticator + lost recovery codes = admin reset.** No self-service path back in. Admin clicks "Reset 2FA"; user re-enrols on next login. There is intentionally no "email me a bypass".
 - **The trusted-device cookie is separate from the session.** Clearing site cookies drops the session but the server-side `email_otp_trust` row persists; if the cookie was synced or restored, trust resumes. To revoke everywhere, `DELETE` the user's rows from `email_otp_trust`.
 - **Step-up is per-session, not per-action.** Once you step up, the token is good for `stepup_window_minutes` for *every* gated action — not "one refund per step-up". The IP/UA pinning is the brake.
