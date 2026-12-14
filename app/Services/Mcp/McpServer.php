@@ -10,14 +10,16 @@ use App\Services\ActivityLogger;
  */
 class McpServer
 {
-    public const SERVER_VERSION = '1.0.0';
+    public const SERVER_VERSION = '1.1.0';
     public const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
     private const INSTRUCTIONS = <<<'TXT'
 You are connected to the Australian Goldwing Association website (goldwing.org.au) database as a named admin. Everything you do is logged against that person.
 
-- Start with list_tables / describe_table, then get_rows (structured, auto-redacted) or query (read-only SQL).
-- Writes (insert_row / update_row / delete_row) change exactly one row by primary key. They write the database directly and do NOT run the site's workflows: no emails, no Stripe charges/refunds, no membership status recalculation, no cache clearing. When a change should trigger those, tell the person to use the admin screen instead.
+- For a person, start with get_member (their whole record in one call); change their details with update_member, which keeps their login in step.
+- To find out whether an order was really paid, use check_store_payment (asks Stripe, read-only).
+- For anything else, start with list_tables / describe_table, then get_rows (structured, auto-redacted) or query (read-only SQL).
+- Writes (update_member, insert_row / update_row / delete_row) change exactly one record by primary key. They write the database directly and do NOT run the site's workflows: no emails, no Stripe charges/refunds, no membership status recalculation, no cache clearing. When a change should trigger those, tell the person to use the admin screen instead.
 - Always run a write with dry_run: true first and show the person the change before applying it.
 - Logs (read_log, read_system_log, activity_summary) are read-only.
 - Columns that hold secrets show as [redacted]; credential/session tables are blocked. Don't try to work around this.
@@ -141,6 +143,62 @@ TXT;
                     'required' => ['table', 'key'],
                 ],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => true],
+            ],
+            [
+                'name' => 'get_member',
+                'title' => 'Get a member\'s full record',
+                'description' => 'Find a member by member_id, member_number (e.g. 1234 or 1234.1), email or name, and return their whole record in one call: member row, linked login and roles, household (full member / associates), chapter, membership periods, orders, store orders, payments, refunds, bikes and vehicles, event RSVPs and tickets, AGM registrations, profile change requests, recent activity about them and emails sent to them. If several members match, returns the candidates instead. Secret columns are redacted.',
+                'scope' => McpPolicy::SCOPE_READ,
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'member_id' => ['type' => 'integer'],
+                        'member_number' => ['type' => 'string'],
+                        'email' => ['type' => 'string'],
+                        'name' => ['type' => 'string', 'description' => 'Part of the first and/or last name.'],
+                        'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'description' => 'Rows per related list (default 25).'],
+                        'include_email_bodies' => ['type' => 'boolean'],
+                    ],
+                ],
+                'annotations' => ['readOnlyHint' => true],
+            ],
+            [
+                'name' => 'update_member',
+                'title' => 'Update a member\'s details',
+                'description' => 'Change a member\'s details the way the admin member screen does: only member fields (' . implode(', ', McpMemberTools::updatableFields()) . '), with validation; email must not belong to another member or login; a changed email or name is copied to the member\'s login; a full member\'s chapter change moves their associates too (sync_household_chapter: false to skip). Does NOT send emails or recalculate memberships. Use dry_run first. Logged with before/after against the member.',
+                'scope' => McpPolicy::SCOPE_WRITE,
+                'write' => true,
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'member_id' => ['type' => 'integer'],
+                        'changes' => ['type' => 'object', 'description' => 'field => new value, e.g. {"phone": "0400 000 000", "suburb": "Ballarat"}.'],
+                        'sync_household_chapter' => ['type' => 'boolean'],
+                        'dry_run' => ['type' => 'boolean'],
+                    ],
+                    'required' => ['member_id', 'changes'],
+                ],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true],
+            ],
+            [
+                'name' => 'check_store_payment',
+                'title' => 'Check a store payment with Stripe',
+                'description' => 'Has an order really been paid? Finds a store order (or site order) by order_number, order_id or stripe_id (cs_… / pi_…), asks Stripe for its checkout session and payment intent (read-only: nothing is charged, refunded or changed) and compares with the database. Returns a verdict: paid, not_paid, mismatch_paid_in_stripe_not_in_database, mismatch_paid_in_database_not_in_stripe, mismatch_refunded_in_stripe, amount_differs, stripe_not_found, paid_in_database_only. With list_unpaid: true, lists recent orders not marked paid (check_stripe: true also asks Stripe about the newest 10).',
+                'scope' => McpPolicy::SCOPE_READ,
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'order_number' => ['type' => 'string'],
+                        'order_id' => ['type' => 'integer'],
+                        'stripe_id' => ['type' => 'string', 'description' => 'Checkout session (cs_…) or payment intent (pi_…) id.'],
+                        'source' => ['type' => 'string', 'enum' => ['store_orders', 'orders'], 'description' => 'Which order table (default: store_orders for order_id, both otherwise).'],
+                        'check_stripe' => ['type' => 'boolean', 'description' => 'Default true for one order, false for list_unpaid.'],
+                        'list_unpaid' => ['type' => 'boolean'],
+                        'days' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 365, 'description' => 'list_unpaid: how far back (default 30).'],
+                        'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50],
+                    ],
+                ],
+                'annotations' => ['readOnlyHint' => true, 'openWorldHint' => true],
             ],
             [
                 'name' => 'read_log',
@@ -289,6 +347,9 @@ TXT;
                 'insert_row' => McpDataTools::insertRow($args, $ctx),
                 'update_row' => McpDataTools::updateRow($args, $ctx),
                 'delete_row' => McpDataTools::deleteRow($args, $ctx),
+                'get_member' => McpMemberTools::getMember($args),
+                'update_member' => McpMemberTools::updateMember($args, $ctx),
+                'check_store_payment' => McpStoreTools::checkStorePayment($args),
                 'read_log' => McpLogTools::readLog($args),
                 'read_system_log' => McpLogTools::readSystemLog($args),
                 'activity_summary' => McpLogTools::activitySummary($args),

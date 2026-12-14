@@ -549,7 +549,7 @@ class McpDataTools
         }
     }
 
-    private static function assertWriteBudget(array $ctx): void
+    public static function assertWriteBudget(array $ctx): void
     {
         $limit = McpAuthService::settings()['daily_write_limit'];
         if ($limit <= 0) {
@@ -564,7 +564,7 @@ class McpDataTools
         }
     }
 
-    private static function logWrite(array $ctx, string $action, string $table, array $key, ?array $before, ?array $after): void
+    public static function logWrite(array $ctx, string $action, string $table, array $key, ?array $before, ?array $after): void
     {
         $redact = fn (?array $r) => $r === null ? null : McpPolicy::redactRow($table, $r);
         $memberId = null;
@@ -631,7 +631,7 @@ class McpDataTools
         return $out;
     }
 
-    private static function pdo(): PDO
+    public static function pdo(): PDO
     {
         return Database::connection();
     }

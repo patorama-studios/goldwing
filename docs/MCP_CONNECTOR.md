@@ -174,9 +174,84 @@ Every tool call, reads included, is logged as `mcp.tool.<name>` in
 | Tool | Scope |
 |---|---|
 | `whoami` | any |
+| `get_member`, `check_store_payment` | `db:read` |
 | `list_tables`, `describe_table`, `get_rows`, `query` | `db:read` |
+| `update_member` | `db:write` |
 | `insert_row`, `update_row`, `delete_row` | `db:write` |
 | `read_log`, `read_system_log`, `activity_summary` | `logs:read` |
+
+### 5a. Members and store payments
+
+These three cover everyday admin questions without making the AI piece
+records together from raw tables.
+
+**`get_member`: a member's full record in one call.** Look up by
+`member_id`, member number (`1234` or `1234.1`), email (any case) or part of
+a name. If several match, it returns the candidates. It returns:
+
+* the member row
+* the linked login with its roles and 2FA status
+* the household: the full member, or the associates
+* the chapter
+* the newest 25 rows (and the total) of each related table that exists:
+  membership periods, memberships, orders, store orders, payments, refunds,
+  bikes, vehicles, event RSVPs, calendar tickets and orders, AGM
+  registrations, profile change requests and updates, chapter change
+  requests, applications, life-member records
+* activity about the member
+* emails sent to their address (bodies on request)
+
+The usual redaction applies. Member of the Year nominations are left out
+on purpose because they are confidential.
+
+**`update_member`: change a member's details safely.** It follows what the
+admin member screen does:
+
+* Only member fields can be changed: name, contact details, address, chapter,
+  membership type and status, member type, Wings preference, privacy,
+  notes, committee flags, `do_not_renew` and the directory preferences.
+  Anything else is refused, with a pointer to `update_row`.
+* Values are checked. Status must be PENDING, ACTIVE, LAPSED or INACTIVE.
+  Email must be valid and must not belong to another member or another
+  login. Date of birth must be `YYYY-MM-DD`. Chapter and membership type
+  must exist.
+* `suburb` and `postcode` are accepted as aliases.
+* A changed email or name is copied to the member's login (`users`).
+* When a full member's chapter changes, their associates move with them.
+  Pass `sync_household_chapter: false` to skip this.
+* Only the fields you name are touched. (The site's
+  `MemberRepository::update` resets directory preferences that aren't in
+  the form; this tool doesn't call it.)
+* `dry_run` shows the before and after. Each changed row (member, login,
+  associate) is logged as `mcp.row_updated` against the member and counts
+  towards the daily cap.
+* Like the other writes, it sends no emails and doesn't recalculate
+  memberships.
+
+**`check_store_payment`: has this order really been paid?**
+
+* Finds a store order (`store_orders`), or a site order (`orders`) where
+  that table exists, by order number, id, or Stripe id (`cs_…` / `pi_…`).
+* Asks Stripe for the Checkout Session and PaymentIntent, including the
+  latest charge. These are **retrieve calls only**: nothing is charged,
+  refunded or changed. It tries the main account, then the AGM account.
+* Compares Stripe with the order's `payment_status` / `paid_at`, and shows
+  the site's own `payments`, `store_refunds` and `store_order_events` rows.
+* Returns a verdict:
+  * `paid`
+  * `not_paid`
+  * `mismatch_paid_in_stripe_not_in_database`: usually a missed webhook
+  * `mismatch_paid_in_database_not_in_stripe`
+  * `mismatch_refunded_in_stripe`
+  * `amount_differs`
+  * `stripe_not_found`
+  * `paid_in_database_only`: no Stripe ids, or no key configured
+* `list_unpaid: true` lists recent orders that aren't marked paid
+  (`days`, default 30). Adding `check_stripe: true` also asks Stripe about
+  the newest 10.
+* It never fixes anything itself. Fixing a mismatch is a separate,
+  deliberate `update_row` (or the admin order screen, which runs the
+  site's workflows).
 
 ## 6. Files
 
@@ -186,6 +261,8 @@ app/Services/Mcp/McpPolicy.php        table/column access rules + read-only SQL 
 app/Services/Mcp/McpAuthService.php   OAuth clients, codes, tokens, PKCE, redirect allow-list
 app/Services/Mcp/McpDataTools.php     list/describe/get/query/insert/update/delete
 app/Services/Mcp/McpLogTools.php      read_log, read_system_log, activity_summary
+app/Services/Mcp/McpMemberTools.php   get_member, update_member
+app/Services/Mcp/McpStoreTools.php    check_store_payment (Stripe retrieve calls only)
 app/Services/Mcp/McpServer.php        JSON-RPC 2.0 / MCP Streamable HTTP dispatcher
 public_html/ai-connector/index.php    the MCP endpoint (POST JSON-RPC), served at /mcp by a rewrite
 public_html/ai-connector/well-known.php  RFC 9728 + RFC 8414 metadata (/.well-known/* rewrites)
@@ -203,8 +280,11 @@ tests/test_mcp_integration.php        end-to-end against a throwaway local Maria
 * `tests/test_mcp_policy.php`: 101 pure checks covering table classes,
   redaction, settings rules, scopes, the SQL guard (UNION, CTE, executable
   comments, processlist and so on), redirect allow-list and PKCE.
-* `tests/test_mcp_integration.php`: 88 end-to-end checks against a throwaway
-  MariaDB, run under both `php -S` and **Apache with the real `.htaccess`**.
+* `tests/test_mcp_integration.php`: 119 end-to-end checks against a throwaway
+  MariaDB. The first 88 ran under both `php -S` and **Apache with the real
+  `.htaccess`**. The member and store-payment checks ran under `php -S`; they
+  added no routes. Stripe verdicts are tested with faked Stripe answers, so
+  no network calls are made and nothing is charged.
   It covers discovery, 401 behaviour, registration, authorize error handling,
   code exchange (wrong verifier, replay, wrong redirect), every tool, every
   write rule, the daily cap, switches and permissions applying on the next

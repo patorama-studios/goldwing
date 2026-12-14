@@ -34,7 +34,7 @@
         { "slug": "10-encryption-secrets",    "title": "Encryption & secrets at rest",     "file": "chapters/10-encryption-secrets.md",    "watched_files": ["app/Services/CryptoService.php", "app/Services/EncryptionService.php", "app/Services/Env.php"] },
         { "slug": "11-file-integrity",        "title": "File integrity monitoring",        "file": "chapters/11-file-integrity.md",        "watched_files": ["app/Services/FileIntegrityService.php", "cron/fim_scan.php"] },
         { "slug": "12-rate-limit-lockout",    "title": "Login rate limiting & lockout",    "file": "chapters/12-rate-limit-lockout.md",    "watched_files": ["app/Services/LoginRateLimiter.php", "public_html/locked-out/", "public_html/login.php"] },
-        { "slug": "40-ai-connector",          "title": "AI Connector (MCP)",               "file": "chapters/40-ai-connector.md",          "watched_files": ["app/Services/Mcp/", "app/mcp_bootstrap.php", "public_html/ai-connector/", "public_html/admin/security/mcp.php", "public_html/.htaccess", "database/migrations/2026_12_14_mcp_connector.sql", "docs/MCP_CONNECTOR.md", "tests/test_mcp_policy.php", "tests/test_mcp_integration.php"] }
+        { "slug": "40-ai-connector",          "title": "AI Connector (MCP)",               "file": "chapters/40-ai-connector.md",          "watched_files": ["app/Services/Mcp/", "app/mcp_bootstrap.php", "public_html/ai-connector/", "public_html/admin/security/mcp.php", "public_html/.htaccess", "database/migrations/2026_12_14_mcp_connector.sql", "docs/MCP_CONNECTOR.md", "tests/test_mcp_policy.php", "tests/test_mcp_integration.php", "app/Services/MemberRepository.php"] }
       ]
     },
     {

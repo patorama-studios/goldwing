@@ -35,6 +35,8 @@ Signing in uses the normal Goldwing login and 2FA, then asks for your password a
   - security, connector and migration settings, so it can't switch itself on, raise its own limits, or open the developer access window
   - encrypted settings
 - **Edits skip the site's workflows.** Setting a membership to Active through the connector does *not* send the welcome email or touch Stripe. For anything that should send an email or move money, use the normal admin screen.
+- **Members:** it can pull a member's whole record in one go (household, orders, payments, bikes, RSVPs, activity, emails sent). It can also change a member's details like the member screen does. A new email or name is copied to their login, and associates follow a full member's chapter change.
+- **Store payments:** it can ask Stripe whether an order was really paid and flag a mismatch, for example "Stripe has the money but the order still says unpaid". It only looks. It never charges, refunds or fixes the order itself.
 - **Daily cap:** 500 row edits per person per 24 hours by default. You can change this on the AI Connector page.
 
 ### Who's allowed
@@ -83,6 +85,8 @@ The endpoint code lives in `ai-connector/`, not `mcp/`. If `/mcp` were a real di
 - `McpAuthService`: clients, codes, tokens, eligibility (`mcp.enabled`, `is_active`, the role, `admin.mcp.connect`, the developer lockout, 2FA). Only SHA-256 hashes are stored. Effective scopes are re-checked **on every request** against the `mcp_connector` role's permissions.
 - `McpDataTools`: `list_tables`, `describe_table`, `get_rows`, `query`, `insert_row`, `update_row`, `delete_row`.
 - `McpLogTools`: `read_log`, `read_system_log`, `activity_summary`.
+- `McpMemberTools`: `get_member` (finds by id, number, email or name, then gathers related tables that exist on the site, through the same redaction) and `update_member` (field allowlist, validation, email uniqueness across members and logins, copies email and name to `users`, associates follow chapter changes; all in one transaction).
+- `McpStoreTools`: `check_store_payment`. Uses read-only Stripe `retrieve` calls (session with `payment_intent.latest_charge` expanded, or the PaymentIntent), trying the primary account then the AGM account, and returns a verdict. `McpStoreTools::$stripeReader` can be swapped in tests.
 - `McpServer`: JSON-RPC dispatch, the tool list, and per-call logging (`mcp.tool.<name>`).
 - `app/mcp_bootstrap.php`: a bootstrap without sessions for the machine endpoints, so no session row is created per API call.
 
@@ -121,6 +125,7 @@ Migration 059 runs the same SQL as `database/migrations/2026_12_14_mcp_connector
 
 ### Gotchas
 
+- **`update_member` doesn't call `MemberRepository::update`.** That method resets every directory preference missing from its payload, which is right for the full member form but would wipe preferences on a one-field change. If you add a field to the admin member form, add it to `McpMemberTools::UPDATABLE` too.
 - **Two clocks.** `activity_log` and most tables are stamped by MySQL `NOW()`, but the connector's own token tables use PHP time. The write cap and relative log filters (`24h`) use the database clock. `whoami` shows both clocks.
 - **A replayed refresh token revokes the whole connection** (`mcp.refresh_reuse_detected`). A client that retries a refresh after a network error will have to sign in again.
 - **Step-up does not replay POSTs** (see Chapter 06), so saving the AI Connector page right after a step-up prompt needs a second click.
