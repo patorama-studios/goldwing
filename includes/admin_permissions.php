@@ -77,6 +77,11 @@ function admin_permission_registry(): array
             ['key' => 'admin.mcp.write', 'label' => 'AI client can edit data'],
             ['key' => 'admin.mcp.manage', 'label' => 'Manage AI Connector settings and connections'],
         ],
+        // Seeded for the admin role by Migration 060. See FeatureRequestService.
+        'Feature requests' => [
+            ['key' => 'admin.feature_requests.submit', 'label' => 'Send feature requests and see the list'],
+            ['key' => 'admin.feature_requests.manage', 'label' => 'Change request status, reply, and set who is notified'],
+        ],
     ];
 }
 

@@ -36,6 +36,14 @@ if (!function_exists('db')) {
     }
 }
 
+if (!function_exists('e')) {
+    // Same as app/bootstrap.php; EmailService uses it (feature-request emails).
+    function e(?string $value): string
+    {
+        return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
+    }
+}
+
 if (!function_exists('current_user')) {
     // No session here: permission helpers are always given an explicit user.
     function current_user(): ?array

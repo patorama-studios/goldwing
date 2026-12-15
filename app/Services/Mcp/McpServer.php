@@ -10,7 +10,7 @@ use App\Services\ActivityLogger;
  */
 class McpServer
 {
-    public const SERVER_VERSION = '1.1.0';
+    public const SERVER_VERSION = '1.2.0';
     public const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
     private const INSTRUCTIONS = <<<'TXT'
@@ -22,6 +22,7 @@ You are connected to the Australian Goldwing Association website (goldwing.org.a
 - Writes (update_member, insert_row / update_row / delete_row) change exactly one record by primary key. They write the database directly and do NOT run the site's workflows: no emails, no Stripe charges/refunds, no membership status recalculation, no cache clearing. When a change should trigger those, tell the person to use the admin screen instead.
 - Always run a write with dry_run: true first and show the person the change before applying it.
 - Logs (read_log, read_system_log, activity_summary) are read-only.
+- If the person wants something added or changed on the website itself (a new feature, report, page or tool), offer to send it to the webmaster with suggest_feature. Agree the title and details with them first.
 - Columns that hold secrets show as [redacted]; credential/session tables are blocked. Don't try to work around this.
 - Log and row times are as stored by the database, mostly stamped by the database clock; whoami shows database_time next to the site's PHP time. Relative times like 24h are measured on the database clock.
 TXT;
@@ -201,6 +202,53 @@ TXT;
                 'annotations' => ['readOnlyHint' => true, 'openWorldHint' => true],
             ],
             [
+                'name' => 'suggest_feature',
+                'title' => 'Suggest a feature',
+                'description' => 'Send the webmaster a request to add or change something on the website, as the signed-in admin. It is saved with your name, recorded in the Audit Hub, and emailed to the webmaster (never to members). Write a short title and clear details: what it should do, who uses it, where on the site. Confirm the wording with the person before sending. Works even when edits are switched off.',
+                'scope' => null,
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'title' => ['type' => 'string', 'maxLength' => 200, 'description' => 'A few words, e.g. "Export chapter members to Excel".'],
+                        'details' => ['type' => 'string', 'maxLength' => 5000],
+                    ],
+                    'required' => ['title', 'details'],
+                ],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false],
+            ],
+            [
+                'name' => 'list_feature_requests',
+                'title' => 'List feature requests',
+                'description' => 'Feature requests admins have sent, newest first, with who asked, status and the webmaster\'s reply. status: open (default: not done or declined), all, new, planned, in_progress, done, declined. mine: true for only your own.',
+                'scope' => null,
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'status' => ['type' => 'string', 'enum' => ['open', 'all', 'new', 'planned', 'in_progress', 'done', 'declined']],
+                        'mine' => ['type' => 'boolean'],
+                        'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200],
+                        'offset' => ['type' => 'integer', 'minimum' => 0],
+                    ],
+                ],
+                'annotations' => ['readOnlyHint' => true],
+            ],
+            [
+                'name' => 'update_feature_request',
+                'title' => 'Update a feature request',
+                'description' => 'Webmaster only (admin.feature_requests.manage): set a request\'s status (new, planned, in_progress, done, declined) and/or the reply shown to the person who asked. Logged in the Audit Hub. Sends no email.',
+                'scope' => null,
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'integer'],
+                        'status' => ['type' => 'string', 'enum' => array_keys(\App\Services\FeatureRequestService::STATUSES)],
+                        'response' => ['type' => 'string', 'maxLength' => 5000],
+                    ],
+                    'required' => ['id'],
+                ],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true],
+            ],
+            [
                 'name' => 'read_log',
                 'title' => 'Read a log',
                 'description' => 'Read a site log, newest first. log: audit (unified Audit Hub: activity + settings + admin), '
@@ -350,6 +398,9 @@ TXT;
                 'get_member' => McpMemberTools::getMember($args),
                 'update_member' => McpMemberTools::updateMember($args, $ctx),
                 'check_store_payment' => McpStoreTools::checkStorePayment($args),
+                'suggest_feature' => McpFeatureTools::suggest($args, $ctx),
+                'list_feature_requests' => McpFeatureTools::list($args, $ctx),
+                'update_feature_request' => McpFeatureTools::update($args, $ctx),
                 'read_log' => McpLogTools::readLog($args),
                 'read_system_log' => McpLogTools::readSystemLog($args),
                 'activity_summary' => McpLogTools::activitySummary($args),

@@ -187,7 +187,7 @@ $r = http('POST', $base . '/mcp', ['jsonrpc' => '2.0', 'method' => 'notification
 $check('notification → 202', $r['status'] === 202, $r['status']);
 $r = $rpc('tools/list');
 $names = array_column($r['json']['result']['tools'] ?? [], 'name');
-$check('tools/list has 14 tools', count($names) === 14, $names);
+$check('tools/list has 17 tools', count($names) === 17, $names);
 $r = $rpc('no/such/method');
 $check('unknown method → -32601', ($r['json']['error']['code'] ?? 0) === -32601);
 $r = $rpc('ping', [], ['Origin' => 'https://evil.example']);

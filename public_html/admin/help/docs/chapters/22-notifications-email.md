@@ -212,6 +212,7 @@ Token substitution is intentionally naive — `{{member_name}}`, `{{order_number
 | `store_admin_order_placed` | Store checkout reaches payment step (admin, pre-pay) | no |
 | `store_admin_new_order` | New paid store order (admin only) | no |
 | `request_approved/denied/feedback`, `webmaster_new_request` | Notification Hub actions | no |
+| `admin_feature_request` | An admin sends a feature request (admin area or AI Connector). Exact-recipient override to `feature_requests.notify_email` only; never members ([Chapter 41](view.php?slug=41-feature-requests)) | no |
 
 Renewal reminders are sent by `cron/send_renewal_reminders.php`, which calls `EmailService::send()` directly and additionally fires `SmsService::send()` for members with a phone number — see [Chapter 19 — Membership lifecycle](view.php?slug=19-membership-lifecycle).
 
