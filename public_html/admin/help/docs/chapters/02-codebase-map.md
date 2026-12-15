@@ -147,7 +147,7 @@ Autoloader maps `App\Services\Foo` to `app/Services/Foo.php`. Looking for "how d
 | `EventService.php`, `EventRsvpRepository.php` | Public events + RSVPs. |
 | `DownloadLogRepository.php` | Wings PDF download tracking. |
 
-**Notifications & Comms** — `NotificationService.php` (what gets sent, to whom), `NotificationPreferenceService.php` (opt-outs), `EmailService.php` (templated render + send), `SmtpMailer.php` (raw transport), `EmailPreferencesTokenService.php` (one-click unsubscribe), `WingsSendService.php` (the monthly Wings issue email: recipient list, batched send, personal no-login reader links, open tracking), `SmsService.php` (placeholder), `NoticeService.php` (on-site banners).
+**Notifications & Comms** — `NotificationService.php` (what gets sent, to whom), `NotificationPreferenceService.php` (opt-outs), `EmailService.php` (templated render + send), `SmtpMailer.php` (raw transport), `EmailPreferencesTokenService.php` (one-click unsubscribe), `WingsSendService.php` (the monthly Wings issue email: recipient list, batched send, personal no-login reader links, open tracking), `SmsService.php` (placeholder), `NoticeService.php` (on-site banners), `FeatureRequestService.php` (admin feature requests: save, audit, email the webmaster; [Chapter 41](view.php?slug=41-feature-requests)).
 
 **AI** — `AiProviderKeyService.php` (encrypted keys) and `AiProviders/` holding `AiProviderInterface.php`, `AiProviderFactory.php`, and `OpenRouterProvider.php` (the only provider; prompt-building lives in `public_html/admin/page-builder/api.php`).
 
@@ -195,6 +195,7 @@ Top-level: `index.php`, `login.php`, `logout.php`, `apply.php`, `become-a-member
 | `store/` | Products, `product_form.php`, categories, tags, discounts, orders, low-stock, import, merge, settings. |
 | `settings/` | Settings Hub (`index.php` by `?section=`), `roles.php`, `access-control.php`, `ai.php`, `*-save.php` handlers. |
 | `security/` | `activity_log.php` (302 redirect into the Audit Hub). |
+| `feature-requests/` | Admins ask for site features; the webmaster sets status and replies ([Chapter 41](view.php?slug=41-feature-requests)). |
 | `audit/` | Unified Audit Hub — settings diffs, admin actions, and security events in one timeline. |
 | `page-builder/` | `index.php` (UI), `api.php` (JSON), `preview.php`. |
 | `pages/` | `builder.php`, `editor.php` — shims into page-builder. |

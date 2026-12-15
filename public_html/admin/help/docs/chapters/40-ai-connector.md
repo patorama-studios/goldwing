@@ -87,6 +87,7 @@ The endpoint code lives in `ai-connector/`, not `mcp/`. If `/mcp` were a real di
 - `McpLogTools`: `read_log`, `read_system_log`, `activity_summary`.
 - `McpMemberTools`: `get_member` (finds by id, number, email or name, then gathers related tables that exist on the site, through the same redaction) and `update_member` (field allowlist, validation, email uniqueness across members and logins, copies email and name to `users`, associates follow chapter changes; all in one transaction).
 - `McpStoreTools`: `check_store_payment`. Uses read-only Stripe `retrieve` calls (session with `payment_intent.latest_charge` expanded, or the PaymentIntent), trying the primary account then the AGM account, and returns a verdict. `McpStoreTools::$stripeReader` can be swapped in tests.
+- `McpFeatureTools`: `suggest_feature`, `list_feature_requests`, `update_feature_request`. See [Chapter 41](view.php?slug=41-feature-requests).
 - `McpServer`: JSON-RPC dispatch, the tool list, and per-call logging (`mcp.tool.<name>`).
 - `app/mcp_bootstrap.php`: a bootstrap without sessions for the machine endpoints, so no session row is created per API call.
 

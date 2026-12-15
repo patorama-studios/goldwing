@@ -12,6 +12,14 @@ $settingsPermissions = [
     'admin.roles.view',
     'admin.roles.manage',
 ];
+$featureRequestsNewCount = 0;
+try {
+    if (class_exists(\App\Services\FeatureRequestService::class) && function_exists('current_admin_can')
+        && current_admin_can(\App\Services\FeatureRequestService::PERMISSION_MANAGE)) {
+        $featureRequestsNewCount = (int) (\App\Services\FeatureRequestService::counts()['new'] ?? 0);
+    }
+} catch (Throwable $e) {
+}
 $pendingRequestsCount = 0;
 try {
     if (class_exists(\App\Services\PendingRequestsService::class)) {
@@ -89,6 +97,7 @@ $items = [
     // SYSTEM
     ['key' => 'settings', 'group' => 'System', 'label' => 'Settings', 'icon' => 'settings', 'href' => '/admin/settings/index.php', 'permission_any' => $settingsPermissions],
     ['key' => 'audit-hub', 'group' => 'System', 'label' => 'Audit Hub', 'icon' => 'receipt_long', 'href' => '/admin/audit/', 'permission' => 'admin.logs.view'],
+    ['key' => 'feature-requests', 'group' => 'System', 'label' => 'Feature Requests', 'icon' => 'lightbulb', 'href' => '/admin/feature-requests/', 'permission' => 'admin.feature_requests.submit', 'badge' => $featureRequestsNewCount],
     ['key' => 'ai-connector', 'group' => 'System', 'label' => 'AI Connector', 'icon' => 'hub', 'href' => '/admin/security/mcp.php', 'permission' => 'admin.mcp.manage'],
     ['key' => 'ai-editor', 'group' => 'System', 'label' => 'AI Page Builder', 'icon' => 'smart_toy', 'href' => '/admin/page-builder', 'permission' => 'admin.ai_page_builder.access'],
     ['key' => 'help-validator', 'group' => 'System', 'label' => 'Tour Validator', 'icon' => 'fact_check', 'href' => '/admin/help/validator.php', 'badge' => $tourAttentionCount],

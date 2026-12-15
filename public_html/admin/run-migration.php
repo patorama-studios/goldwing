@@ -4461,6 +4461,39 @@ if ($alreadyRun) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Migration 060 — Feature requests (Dec 2026). Creates the feature_requests
+// table and gives the admin role "Send feature requests" and "Manage feature
+// requests". Touches no member data and sends nothing. Same SQL as
+// database/migrations/2026_12_15_feature_requests.sql.
+// ─────────────────────────────────────────────────────────────────────────────
+$migrationKey = 'migration_060_feature_requests';
+$alreadyRun   = SettingsService::getGlobal('migrations.' . $migrationKey, false);
+
+if ($alreadyRun) {
+    $results[] = ['label' => 'Migration 060 — Feature requests', 'status' => 'skipped', 'note' => 'Already applied.'];
+} else {
+    $pdo   = db();
+    $ok    = true;
+    $notes = [];
+    try {
+        $sql = (string) file_get_contents(__DIR__ . '/../../database/migrations/2026_12_15_feature_requests.sql');
+        $sql = preg_replace('/^\s*--.*$/m', '', $sql);
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+            $pdo->exec($statement);
+        }
+        $notes[] = 'feature_requests table and admin permissions ready.';
+    } catch (\Throwable $e) {
+        $ok = false;
+        $notes[] = 'Error: ' . $e->getMessage();
+    }
+    if ($ok) {
+        SettingsService::setGlobal((int) $user['id'], 'migrations.' . $migrationKey, true);
+        $notes[] = 'Set who is emailed under Admin → System → Feature Requests.';
+    }
+    $results[] = ['label' => 'Migration 060 — Feature requests', 'status' => $ok ? 'applied' : 'error', 'note' => implode(' ', $notes)];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Add future migrations above this line in the same pattern.
 // ─────────────────────────────────────────────────────────────────────────────
 

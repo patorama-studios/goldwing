@@ -185,6 +185,7 @@ Every tool call, reads included, is logged as `mcp.tool.<name>` in
 | `update_member` | `db:write` |
 | `insert_row`, `update_row`, `delete_row` | `db:write` |
 | `read_log`, `read_system_log`, `activity_summary` | `logs:read` |
+| `suggest_feature`, `list_feature_requests`, `update_feature_request` | any. These check the person's own `admin.feature_requests.*` permissions instead; see System Docs chapter 41. |
 
 ### 5a. Members and store payments
 
