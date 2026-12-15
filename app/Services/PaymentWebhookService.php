@@ -284,7 +284,18 @@ class PaymentWebhookService
      */
     public static function reconcilePaymentIntent(array $intent, ?string $eventId = null): void
     {
+        // Invoice-backed payments (every membership renewal / "Pay now" and
+        // Stripe-invoiced store orders) carry NO metadata.order_id on the
+        // PaymentIntent — the order is linked by orders.stripe_invoice_id. This
+        // used to return here unconditionally, so when invoice.paid never
+        // arrived (it was not subscribed on the Stripe endpoint from July 2026)
+        // these payments were never recorded. Match by invoice instead.
         if (!empty($intent['invoice'])) {
+            if (($intent['status'] ?? '') === 'succeeded') {
+                $invoiceRef = $intent['invoice'];
+                $invoiceId = is_array($invoiceRef) ? (string) ($invoiceRef['id'] ?? '') : (string) $invoiceRef;
+                self::reconcileInvoice($invoiceId, $eventId);
+            }
             return;
         }
         $paymentIntentId = $intent['id'] ?? '';
@@ -388,6 +399,90 @@ class PaymentWebhookService
             $pdo->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Backup for a missed invoice.paid: given a Stripe invoice id, look up our
+     * order(s) by orders.stripe_invoice_id (falling back to the invoice's
+     * metadata.order_id), confirm with Stripe that the invoice really is paid,
+     * and replay it through handleInvoicePaid — the same path a live webhook
+     * takes (underpaid guard, partner activation, receipt, store fulfilment).
+     *
+     * Called from reconcilePaymentIntent, i.e. from the payment_intent.succeeded
+     * webhook and the /member/ + renewal-intent page-load checks.
+     *
+     * Idempotent: records a synthetic webhook_events row "reconcile_<invoice>"
+     * (the same id admin/reconcile-stranded-payments.php uses), so it runs at
+     * most once per invoice; and handleInvoicePaid skips already-paid orders,
+     * so a later real invoice.paid can't double the membership term.
+     *
+     * Returns true when it replayed the invoice, false when it did nothing.
+     */
+    public static function reconcileInvoice(string $invoiceId, ?string $eventId = null): bool
+    {
+        $invoiceId = trim($invoiceId);
+        if ($invoiceId === '') {
+            return false;
+        }
+
+        $pdo = Database::connection();
+        // Cheap local check first, before calling Stripe: is there an unpaid
+        // order linked to this invoice? Deliberately reversed orders are left alone.
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE stripe_invoice_id = :inv AND status NOT IN ('paid', 'refunded', 'void')");
+        $stmt->execute(['inv' => $invoiceId]);
+        $hasUnpaidByInvoice = (int) $stmt->fetchColumn() > 0;
+
+        $invoice = StripeService::retrieveInvoice($invoiceId);
+        if (!$invoice) {
+            StripeErrorLogger::logWebhookSkip(__METHOD__, 'could not retrieve invoice from Stripe', [
+                'event_id' => $eventId,
+                'stripe_invoice_id' => $invoiceId,
+            ]);
+            return false;
+        }
+
+        if (!$hasUnpaidByInvoice) {
+            // Order not stamped with the invoice id? Try the invoice's own
+            // metadata.order_id, as handleInvoicePaid does.
+            $metaOrderId = (int) ($invoice['metadata']['order_id'] ?? 0);
+            if ($metaOrderId <= 0) {
+                return false;
+            }
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE id = :id AND status NOT IN ('paid', 'refunded', 'void')");
+            $stmt->execute(['id' => $metaOrderId]);
+            if ((int) $stmt->fetchColumn() === 0) {
+                return false;
+            }
+        }
+
+        // Only ever act on what Stripe itself says is paid. Right after
+        // payment_intent.succeeded the invoice can still read "open" for a
+        // moment; that's fine — the next page-load check or invoice.paid
+        // picks it up.
+        if (($invoice['status'] ?? '') !== 'paid') {
+            return false;
+        }
+
+        $event = [
+            'id' => 'reconcile_' . $invoiceId,
+            'type' => 'invoice.paid',
+            'data' => ['object' => $invoice],
+        ];
+        if (!self::recordEvent($event)) {
+            return false; // already reconciled (here or from the admin tool)
+        }
+        try {
+            self::handleInvoicePaid($event);
+            self::markProcessed($event['id'], 'processed', null);
+        } catch (\Throwable $e) {
+            self::markProcessed($event['id'], 'failed', $e->getMessage());
+            throw $e;
+        }
+        ActivityLogger::log('system', null, null, 'payment.invoice_reconciled', [
+            'stripe_invoice_id' => $invoiceId,
+            'source_event_id' => $eventId,
+        ]);
+        return true;
     }
 
     public static function handleInvoicePaid(array $event): void
@@ -633,6 +728,20 @@ class PaymentWebhookService
                 'stripe_invoice_id' => $invoiceId !== '' ? $invoiceId : null,
                 'stripe_subscription_id' => $subscriptionId !== '' ? $subscriptionId : null,
                 'metadata' => $invoice['metadata'] ?? null,
+            ]);
+            return;
+        }
+
+        // Stripe doesn't guarantee event order. A decline followed by a
+        // successful retry on the same invoice can deliver invoice.payment_failed
+        // AFTER invoice.paid; without this guard it would cancel a paid order,
+        // knock the membership period back to PENDING_PAYMENT and email the
+        // member that their payment failed.
+        if (($order['status'] ?? '') === 'paid' || ($order['payment_status'] ?? '') === 'paid') {
+            StripeErrorLogger::logWebhookSkip(__METHOD__, 'order already paid — ignoring late payment_failed', [
+                'event_id' => $event['id'] ?? null,
+                'stripe_invoice_id' => $invoiceId !== '' ? $invoiceId : null,
+                'related_order_id' => $order['id'] ?? null,
             ]);
             return;
         }

@@ -1308,12 +1308,16 @@ if ($user && $user['member_id']) {
     // "Pending" and hide the pay buttons instead. The Stripe lookup is
     // throttled to once a minute per session, except on the ?renewed=1
     // return from Stripe where we always check.
+    // 'failed' + invoice covers a declined first attempt (invoice.payment_failed)
+    // that the member then retried successfully on the same Stripe invoice.
     $pendingPaymentInFlight = false;
     try {
       $stmt = $pdo->prepare(
         "SELECT id, stripe_payment_intent_id FROM orders
           WHERE member_id = :mid AND order_type = 'membership'
-            AND payment_status = 'pending'
+            AND (payment_status = 'pending'
+                 OR (payment_status = 'failed' AND COALESCE(stripe_invoice_id, '') != ''))
+            AND status NOT IN ('paid', 'refunded', 'void')
             AND COALESCE(stripe_payment_intent_id, '') != ''
           ORDER BY id DESC LIMIT 1"
       );
