@@ -2,6 +2,7 @@
 namespace App\Services;
 
 use DateTimeImmutable;
+use PDO;
 
 class MembershipService
 {
@@ -286,6 +287,89 @@ class MembershipService
             'status' => 'PENDING_PAYMENT',
         ]);
         return (int) $pdo->lastInsertId();
+    }
+
+    /**
+     * The member's newest unpaid PENDING_PAYMENT period that nothing else has
+     * claimed (no order points at it, other than $allowOrderId), or 0.
+     *
+     * An admin who edits an applicant's renewal date before approving creates
+     * one of these (admin/members/actions.php, membership_renewal_update).
+     * Approval adopts it instead of minting a second period beside it.
+     */
+    public static function findReusablePendingPeriod(int $memberId, ?int $allowOrderId = null): int
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'SELECT p.id FROM membership_periods p
+              WHERE p.member_id = :member_id
+                AND p.status = "PENDING_PAYMENT"
+                AND p.payment_id IS NULL
+                AND p.paid_at IS NULL
+                AND NOT EXISTS (
+                    SELECT 1 FROM orders o
+                     WHERE o.membership_period_id = p.id AND o.id <> :allow_order_id
+                )
+              ORDER BY p.id DESC
+              LIMIT 1'
+        );
+        $stmt->execute(['member_id' => $memberId, 'allow_order_id' => (int) ($allowOrderId ?? 0)]);
+        return (int) ($stmt->fetchColumn() ?: 0);
+    }
+
+    /**
+     * Point an existing pending period at a fresh term and start date, with
+     * the same provisional new-joiner expiry createMembershipPeriod() gives.
+     */
+    public static function resetPendingPeriod(int $periodId, string $term, string $startDate): void
+    {
+        $months = self::termToMonths($term);
+        $expiry = null;
+        if ($months !== null) {
+            $extraMonths = max(0, $months - 12);
+            $expiry = self::newJoinYearEnd($startDate)->modify("+{$extraMonths} months")->format('Y-m-d');
+        }
+        Database::connection()
+            ->prepare('UPDATE membership_periods SET term = :term, start_date = :start_date, end_date = :end_date WHERE id = :id AND status = "PENDING_PAYMENT" AND payment_id IS NULL')
+            ->execute([
+                'term' => self::canonicalTerm($term),
+                'start_date' => $startDate,
+                'end_date' => $expiry,
+                'id' => $periodId,
+            ]);
+    }
+
+    /**
+     * Remove the member's leftover unpaid PENDING_PAYMENT periods other than
+     * $keepPeriodId: never paid, not attached to any order, no renewal
+     * reminder sent against them. Returns the ids removed.
+     */
+    public static function discardStrayPendingPeriods(int $memberId, int $keepPeriodId): array
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'SELECT p.id FROM membership_periods p
+              WHERE p.member_id = :member_id
+                AND p.id <> :keep_id
+                AND p.status = "PENDING_PAYMENT"
+                AND p.payment_id IS NULL
+                AND p.paid_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.membership_period_id = p.id)'
+        );
+        $stmt->execute(['member_id' => $memberId, 'keep_id' => $keepPeriodId]);
+        $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
+
+        $removed = [];
+        $delete = $pdo->prepare('DELETE FROM membership_periods WHERE id = :id');
+        foreach ($ids as $id) {
+            try {
+                $delete->execute(['id' => $id]);
+                $removed[] = $id;
+            } catch (\Throwable $e) {
+                // Still referenced somewhere (e.g. renewal_reminders): leave it.
+            }
+        }
+        return $removed;
     }
 
     public static function markPaid(int $periodId, string $paymentId): void

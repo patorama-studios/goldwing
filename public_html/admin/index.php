@@ -6,6 +6,7 @@ use App\Services\AdminMemberAccess;
 use App\Services\MembershipService;
 use App\Services\MembershipOrderService;
 use App\Services\AuditService;
+use App\Services\ActivityLogger;
 use App\Services\StripeService;
 use App\Services\OrderService;
 use App\Services\NoticeService;
@@ -302,7 +303,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $existingOrder = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
         $cardPaidAtSignup = $existingOrder && ($existingOrder['payment_status'] ?? '') === 'accepted';
 
-        $periodId = MembershipService::createMembershipPeriod((int) $row['member_id'], $term, date('Y-m-d'));
+        // Reuse an unpaid pending period the member already has (e.g. one an
+        // admin created by editing the renewal date before approving) rather
+        // than minting a second one beside it and leaving it behind.
+        $periodId = MembershipService::findReusablePendingPeriod(
+          (int) $row['member_id'],
+          $existingOrder ? (int) $existingOrder['id'] : null
+        );
+        if ($periodId > 0) {
+          MembershipService::resetPendingPeriod($periodId, $term, date('Y-m-d'));
+        } else {
+          $periodId = MembershipService::createMembershipPeriod((int) $row['member_id'], $term, date('Y-m-d'));
+        }
 
         $stmt = $pdo->prepare('SELECT first_name, last_name, email, phone FROM members WHERE id = :id');
         $stmt->execute(['id' => $row['member_id']]);
@@ -661,6 +673,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           MembershipOrderService::activateMembershipForOrder($order, [
             'payment_reference' => $paymentKey !== '' ? $paymentKey : null,
             'period_id' => $periodId,
+            'new_join' => true,
           ]);
           if ($associateMemberId) {
             if ($associatePeriodId) {
@@ -669,6 +682,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               $stmt = $pdo->prepare('UPDATE members SET status = "ACTIVE", updated_at = NOW() WHERE id = :id');
               $stmt->execute(['id' => $associateMemberId]);
             }
+          }
+        }
+
+        // The order's period is now the member's one live period; drop any
+        // other unpaid, unattached pending period so none is left behind.
+        $orderPeriodId = (int) ($order['membership_period_id'] ?? 0) ?: (int) $periodId;
+        if ($orderPeriodId > 0) {
+          $discardedPeriods = MembershipService::discardStrayPendingPeriods((int) $row['member_id'], $orderPeriodId);
+          if ($discardedPeriods) {
+            ActivityLogger::log('admin', $user['id'] ?? null, (int) $row['member_id'], 'membership.stray_pending_periods_removed', [
+              'period_ids' => $discardedPeriods,
+              'kept_period_id' => $orderPeriodId,
+              'application_id' => $appId,
+            ]);
           }
         }
 

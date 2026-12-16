@@ -196,11 +196,28 @@ class MembershipOrderService
             // 31/07/2026, 3Y renewals 31/07/2028). An established member — any
             // status other than a not-yet-approved PENDING applicant — renewing
             // through this path is always a renewal, period history or not.
+            //
+            // A membership applicant is the exception: they joined through the
+            // application form, so with no paid period behind them this is
+            // their first, pro-rata year — whatever members.status reads. Admins
+            // routinely flip an applicant to Active (or edit their renewal date)
+            // before pressing Approve; reading that status as "renewal" ran the
+            // lapsed-renewal maths and gave a 1Y join an extra year (Dec 2026,
+            // member #1725: 31 Jul 2028 instead of 31 Jul 2027). The approval
+            // flow also says so explicitly via $metadata['new_join'].
             if (!$isRenewal) {
-                $stmt = $pdo->prepare('SELECT status FROM members WHERE id = :id LIMIT 1');
-                $stmt->execute(['id' => $memberId]);
-                $memberStatus = strtoupper(trim((string) ($stmt->fetchColumn() ?: '')));
-                $isRenewal = $memberStatus !== '' && $memberStatus !== 'PENDING';
+                $isApplicant = !empty($metadata['new_join']);
+                if (!$isApplicant) {
+                    $stmt = $pdo->prepare('SELECT COUNT(*) FROM membership_applications WHERE member_id = :member_id');
+                    $stmt->execute(['member_id' => $memberId]);
+                    $isApplicant = ((int) $stmt->fetchColumn()) > 0;
+                }
+                if (!$isApplicant) {
+                    $stmt = $pdo->prepare('SELECT status FROM members WHERE id = :id LIMIT 1');
+                    $stmt->execute(['id' => $memberId]);
+                    $memberStatus = strtoupper(trim((string) ($stmt->fetchColumn() ?: '')));
+                    $isRenewal = $memberStatus !== '' && $memberStatus !== 'PENDING';
+                }
             }
 
             if ($activeEndDate && $activeEndDate >= $today) {
