@@ -214,13 +214,18 @@
           if (payload.label && valueEl) {
             valueEl.textContent = payload.label;
           }
+          if (field === 'status' && payload.value) {
+            // Setting a pending applicant to Active approves their application;
+            // unpaid, they stay Pending until payment, so trust the server.
+            select.value = payload.value;
+          }
           if (field === 'status' && badge) {
             const statusClass = statusBadgeClasses[select.value] || 'bg-slate-100 text-slate-800';
             // compact badge (list/chapter views use smaller classes)
             badge.textContent = payload.label;
             badge.className = badge.className.replace(/bg-\S+ text-\S+/, '').trim() + ` ${statusClass}`;
           }
-          showInlineFeedback(container, 'Saved', 'success');
+          showInlineFeedback(container, payload.message || 'Saved', 'success');
         } catch (error) {
           showInlineFeedback(container, error.message || 'Save failed', 'error');
         } finally {

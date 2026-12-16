@@ -132,6 +132,7 @@ This is the audit trail for that one person. If you ever need to answer "who cha
 {{tour:admin-find-edit-member}}
 {{tour:admin-make-life-member}}
 
+- **Activate a new applicant** — setting a member whose application is still pending to **Active** (anywhere you can change status) approves their application in full, using the Member ID already on their record. See Chapter 19 for what approval does.
 - **Add a new member from scratch** — Members list → **Add Member** (top right) → walk the wizard. See "Adding a member (the wizard)" above.
 - **Reset a password** — open the member → Settings tab (or Overview) → **Send reset link**. They get an email. If you need to bypass that — e.g. they've lost access to their email — use **Set password** to give them a temporary one and tell them in person.
 - **Make someone a Life Member** — open the member → Orders tab → scroll to **Manual membership order** → set type to **Life**, cost as appropriate, save. The walkthrough above will take you through it.

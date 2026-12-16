@@ -66,6 +66,8 @@ If you can't see the buttons you expect, ask the site admin to check your role i
 5. The system does the rest: creates the member record, allocates a member number, creates a membership period ending 31 July, and emails them a password-reset link. If they paid by card during the application, they're immediately active. If they chose bank transfer, the treasurer marks the payment when it lands.
 6. Their status changes to **Approved** in the applications list, and they show up in **Admin → Members**.
 
+**Setting an applicant to Active is the same as approving them.** If you open a member whose application is still waiting and change their status to **Active** (status button, the inline dropdown on the members list, the profile form, or a bulk status change), the system runs the full approval above using the Member ID already on their record — same membership period, same dates, same emails. If they've paid they become Active straight away; if not, they stay Pending and are sent the payment instructions, exactly as if you'd clicked Approve. If no Member ID has been assigned yet you'll get an error asking you to set one first.
+
 New applications also appear in the **Notification Hub**, but you can't approve them there. Its button says **Approve in Applications** and takes you to this page, because only this page asks for the Member ID and sends a bank-transfer applicant the email with the bank details.
 
 To **reject**: click Reject, type a short reason (the applicant sees this), submit. The application is marked rejected and the placeholder member record stays in "pending" so a future re-application with the same email isn't blocked.
@@ -215,7 +217,7 @@ Lists applications filtered by `pending / approved / rejected`. Each row links t
 
 #### 3. Approval
 
-The approve handler (`admin/index.php` ~L220), in order:
+The approve handler lives in `MembershipApplicationService::approve()` (`app/Services/MembershipApplicationService.php`). The Applications page (`admin/index.php`, `approve_id`) calls it with the Member ID from the dialog; every admin path that sets a member with a `PENDING` application to `active` (`admin/members/actions.php`: `change_status`, `member_inline_update`, bulk `change_status`, `save_profile`) calls `approveOnActivate()`, which approves with the member's current number instead of flipping `members.status` (logged as `membership.application_approved_via_status`). In order:
 
 1. **Reads the member number** typed in the approval dialog, parses it via `MembershipService::parseMemberNumberString()`, and duplicate-checks against existing members. Aborts with an error if the field is blank or the number is already in use. Writes `member_number_base`, `member_number_suffix`, and the legacy `member_number` display string onto the `members` row.
 2. Application → `APPROVED`, stamps `approved_by` / `approved_at`.

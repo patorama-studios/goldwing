@@ -10,6 +10,7 @@ use App\Services\Database;
 use App\Services\MemberRepository;
 use App\Services\MembershipMigrationService;
 use App\Services\MembershipOrderService;
+use App\Services\MembershipApplicationService;
 use App\Services\MembershipStatusService;
 use App\Services\OrderRepository;
 use App\Services\PasswordPolicyService;
@@ -1133,6 +1134,21 @@ switch ($action) {
             unset($payload['chapter_id']);
         }
 
+        // A pending applicant set to Active from the profile form is approved
+        // (MembershipApplicationService::approveOnActivate) after the rest of
+        // the profile saves, instead of having only the status flag flipped.
+        $approveApplicantOnSave = false;
+        if (($payload['status'] ?? null) === 'active'
+            && strtolower((string) ($targetMember['status'] ?? '')) !== 'active'
+            && MembershipApplicationService::pendingApplicationFor($targetMemberId)) {
+            unset($payload['status']);
+            $approveApplicantOnSave = true;
+        }
+
+        if ($payload === [] && $approveApplicantOnSave) {
+            $approval = MembershipApplicationService::approveOnActivate($targetMemberId, $user);
+            redirectWithFlash($memberId, $tab, MembershipApplicationService::alertsText($approval ?? ['alerts' => []]), !empty($approval['ok']) ? 'success' : 'error', $redirectExtras);
+        }
         if ($payload === []) {
             if (!AdminMemberAccess::canEditContact($user) && !AdminMemberAccess::canEditAddress($user) && !$allowFullProfile) {
                 redirectWithFlash($memberId, $tab, "You don't have permission to edit this profile. Contact an administrator if you need to request changes.", 'error', $redirectExtras);
@@ -1260,7 +1276,17 @@ switch ($action) {
         if ($addressSyncedNames) {
             $profileFlash .= ' Address also applied to ' . implode(', ', $addressSyncedNames) . '.';
         }
-        redirectWithFlash($memberId, $tab, $profileFlash);
+        $profileFlashType = 'success';
+        if ($approveApplicantOnSave) {
+            $approval = MembershipApplicationService::approveOnActivate($targetMemberId, $user);
+            if ($approval !== null) {
+                $profileFlash .= ' ' . MembershipApplicationService::alertsText($approval);
+                if (!$approval['ok']) {
+                    $profileFlashType = 'error';
+                }
+            }
+        }
+        redirectWithFlash($memberId, $tab, $profileFlash, $profileFlashType);
         break;
 
     case 'member_inline_update':
@@ -1311,6 +1337,22 @@ switch ($action) {
                 }
                 if ($inlineMember['status'] === $inlineValue) {
                     respondWithJson(['success' => true, 'label' => inlineStatusLabel($inlineValue), 'value' => $inlineValue]);
+                }
+                if ($inlineValue === 'active') {
+                    // A pending applicant set to Active is approved, not just flipped.
+                    $approval = MembershipApplicationService::approveOnActivate($inlineMemberId, $user);
+                    if ($approval !== null) {
+                        if (!$approval['ok']) {
+                            respondWithJson(['success' => false, 'error' => MembershipApplicationService::alertsText($approval)]);
+                        }
+                        $afterStatus = strtolower((string) (MemberRepository::findById($inlineMemberId)['status'] ?? $inlineMember['status']));
+                        respondWithJson([
+                            'success' => true,
+                            'label' => inlineStatusLabel($afterStatus),
+                            'value' => $afterStatus,
+                            'message' => MembershipApplicationService::alertsText($approval),
+                        ]);
+                    }
                 }
                 try {
                     MembershipStatusService::applyAdminUpdate($inlineMemberId, ['status' => $inlineValue]);
@@ -1464,6 +1506,18 @@ switch ($action) {
                 if ($currentStatus === $statusValue) {
                     $skipped[] = ['member_id' => $memberId, 'reason' => 'Status is already ' . $statusValue];
                     continue;
+                }
+                if ($statusValue === 'active') {
+                    // A pending applicant set to Active is approved, not just flipped.
+                    $approval = MembershipApplicationService::approveOnActivate($memberId, $user);
+                    if ($approval !== null) {
+                        if ($approval['ok']) {
+                            $applied++;
+                        } else {
+                            $skipped[] = ['member_id' => $memberId, 'reason' => MembershipApplicationService::alertsText($approval)];
+                        }
+                        continue;
+                    }
                 }
                 try {
                     MembershipStatusService::applyAdminUpdate($memberId, ['status' => $statusValue]);
@@ -2928,6 +2982,13 @@ switch ($action) {
         }
         if ($newStatus === $member['status']) {
             redirectWithFlash($memberId, $tab, 'Status is already ' . $newStatus . '.', 'error');
+        }
+        if ($newStatus === 'active') {
+            // A pending applicant set to Active is approved, not just flipped.
+            $approval = MembershipApplicationService::approveOnActivate($memberId, $user);
+            if ($approval !== null) {
+                redirectWithFlash($memberId, $tab, MembershipApplicationService::alertsText($approval), $approval['ok'] ? 'success' : 'error');
+            }
         }
         try {
             $changes = MembershipStatusService::applyAdminUpdate($memberId, ['status' => $newStatus]);

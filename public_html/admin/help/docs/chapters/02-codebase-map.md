@@ -124,6 +124,7 @@ Autoloader maps `App\Services\Foo` to `app/Services/Foo.php`. Looking for "how d
 | File | Job |
 |---|---|
 | `MemberRepository.php` | Member CRUD + queries. |
+| `MembershipApplicationService.php` | Approving a membership application (shared by the Applications page and "set status to Active"). |
 | `MembershipService.php` | Period lifecycle. |
 | `MembershipStatusService.php` | Single funnel for admin status / renewal-date edits — keeps `members.status` and `membership_periods.status`/`end_date` in sync. |
 | `MembershipPricingService.php` | Printed vs PDF × period matrix. |
