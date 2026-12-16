@@ -226,7 +226,7 @@ Reads filters from the query string (`q`, `status`, `chapter_id` (with the senti
 
 - **Inline editing** — full-access admins edit chapter, status, and 2FA flag from the row, POSTing `action=member_inline_update`. Area reps cannot inline-edit.
 - **Bulk actions** — multi-select rows then run `assign_chapter`, `change_status`, `enable_2fa`, `send_reset_link`, `send_welcome_email`, `archive`, or `delete` (delete requires typing `CONFIRM`). Dispatched as `bulk_member_action` → JSON.
-- **Directory preferences** — A–F flags every member sets on their public directory entry. Admins filter and see them regardless of the member's opt-in.
+- **Directory preferences** — A–F flags every member sets on their public directory entry. Admins filter and see them regardless of the member's opt-in. `MemberRepository::update()` only writes A–F when the payload carries a `directory_pref_*` key; before December 2026 every update (a status change, for example) reset all six to 0.
 
 #### Member detail — `/admin/members/view.php?id=X`
 
@@ -290,7 +290,7 @@ Both require `admin.members.import_export` + step-up. `import.php` takes a CSV u
 
 #### `MemberRepository` and `VehicleRepository`
 
-`MemberRepository` is the read/write surface for `members`, `membership_periods`, `user_roles`, and member-auth rows. Public surface: `search`, `findById`, `findByEmail`, `updateProfile`, `directoryPreferences()` (the canonical A–F map), plus helpers that gracefully degrade when an optional column is missing — it inspects `information_schema` on first call and caches per request. `VehicleRepository` does the same for `member_vehicles` (`listByMember`, `getById`, `create`, `update`, `delete`, `setPrimary`) with `ALLOWED_TYPES = ['bike', 'trike', 'sidecar', 'trailer']`.
+`MemberRepository` is the read/write surface for `members`, `membership_periods`, `user_roles`, and member-auth rows. Public surface: `search`, `findById`, `findByEmail`, `updateProfile`, `directoryPreferences()` (the canonical A–F map), `setDirectoryPreferences()` / `directoryFlagsFromApplication()` (December 2026: the application form and payment recovery store A–F through these, writing both the `directory_pref_*` columns the directories read and the legacy `assist_*` / `exclude_*` columns; previously only the legacy set was written, so the directories never saw what an applicant ticked), plus helpers that gracefully degrade when an optional column is missing — it inspects `information_schema` on first call and caches per request. `VehicleRepository` does the same for `member_vehicles` (`listByMember`, `getById`, `create`, `update`, `delete`, `setPrimary`) with `ALLOWED_TYPES = ['bike', 'trike', 'sidecar', 'trailer']`.
 
 #### Activity logging — every sensitive action
 

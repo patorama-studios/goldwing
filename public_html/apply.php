@@ -243,6 +243,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $stmt->execute($memberParams);
         $memberId = (int) $pdo->lastInsertId();
+        // Store A–F in every column that holds them (the directories read the
+        // directory_pref_* set; this INSERT only fills the legacy set). Only
+        // boxes the applicant actually ticked are 1 — E/F stay 0 unless chosen.
+        MemberRepository::setDirectoryPreferences($memberId, MemberRepository::directoryFlagsFromApplication($_POST));
 
         $fullVehicles = json_decode($fullVehiclePayload, true);
         $associateVehicles = json_decode($associateVehiclePayload, true);
@@ -734,33 +738,42 @@ require __DIR__ . '/../app/Views/partials/nav_public.php';
               </div>
 
               <div class="form-section">
-                <h4>Membership directory information</h4>
-                <p class="form-helper">Select the options that apply to the support you can provide and your privacy
-                  preferences.</p>
+                <h4>Contact Information – Preferences</h4>
+                <p class="form-helper">Please tick any of the following that apply to you:</p>
                 <div class="form-checkboxes">
                   <label class="form-checkbox">
                     <input type="checkbox" name="assist_ute" value="1">
-                    A: Ute, truck, or trailer to collect a motorcycle.
+                    A. Collect bike (member willing to collect another member's motorcycle if required).
                   </label>
                   <label class="form-checkbox">
                     <input type="checkbox" name="assist_phone" value="1">
-                    B: Accept phone calls.
+                    B. Accept phone calls.
                   </label>
                   <label class="form-checkbox">
                     <input type="checkbox" name="assist_bed" value="1">
-                    C: Provide bed or tent space.
+                    C. Provide bed or tent space.
                   </label>
                   <label class="form-checkbox">
                     <input type="checkbox" name="assist_tools" value="1">
-                    D: Provide tools or a workshop.
+                    D. Provide tools or workshop facilities.
                   </label>
+                </div>
+              </div>
+
+              <div class="form-section">
+                <h4>Members' Directory – Privacy Preferences</h4>
+                <p class="form-helper">By ticking the boxes below, you are requesting that your details are excluded
+                  from the relevant members' directory. The details included in the directory are: Member number,
+                  Name, Phone number, Email address, Suburb.</p>
+                <p class="form-helper">Leave these blank to stay listed in both directories.</p>
+                <div class="form-checkboxes">
                   <label class="form-checkbox">
                     <input type="checkbox" name="exclude_printed" value="1">
-                    E: Do not include in the Member Directory.
+                    E. Exclude my details from the printed members' directory.
                   </label>
                   <label class="form-checkbox">
                     <input type="checkbox" name="exclude_electronic" value="1">
-                    F: Do not include in the Electronic Member Directory.
+                    F. Exclude my details from the online members' directory.
                   </label>
                 </div>
               </div>

@@ -385,9 +385,21 @@ class MemberRepository
             }
         }
 
+        // Only touch A–F when the caller is actually saving them (any
+        // directory_pref_* key present). Writing them unconditionally reset
+        // every preference to 0 on unrelated updates such as a status change.
         $prefMap = self::directoryPreferenceMap();
+        $savingPrefs = false;
         foreach ($prefMap as $letter => $column) {
-            $columnValues[$column] = !empty($payload['directory_pref_' . $letter]) ? 1 : 0;
+            if (array_key_exists('directory_pref_' . $letter, $payload)) {
+                $savingPrefs = true;
+                break;
+            }
+        }
+        if ($savingPrefs) {
+            foreach ($prefMap as $letter => $column) {
+                $columnValues[$column] = !empty($payload['directory_pref_' . $letter]) ? 1 : 0;
+            }
         }
 
         if (isset($payload['notes']) && self::hasMemberColumn($pdo, 'notes')) {
@@ -579,6 +591,67 @@ class MemberRepository
             ];
         }
         return self::$directoryPreferenceCache;
+    }
+
+    /**
+     * Form field name for each directory preference letter on the public
+     * application form (apply.php) and in recovered application metadata.
+     */
+    public const APPLICATION_DIRECTORY_FIELDS = [
+        'A' => 'assist_ute',
+        'B' => 'assist_phone',
+        'C' => 'assist_bed',
+        'D' => 'assist_tools',
+        'E' => 'exclude_printed',
+        'F' => 'exclude_electronic',
+    ];
+
+    /**
+     * Directory preference flags (letter => 0|1) from an application form
+     * submission. A box counts only when the applicant actually ticked it
+     * (value "1"); anything missing or blank is 0. In particular E and F
+     * ("exclude me from the printed / online directory") are never implied by
+     * ticking A–D — leaving them blank keeps the member IN both directories.
+     */
+    public static function directoryFlagsFromApplication(array $input): array
+    {
+        $flags = [];
+        foreach (self::APPLICATION_DIRECTORY_FIELDS as $letter => $field) {
+            $value = $input[$field] ?? null;
+            $flags[$letter] = ($value === 1 || $value === true || $value === '1' || $value === 'on') ? 1 : 0;
+        }
+        return $flags;
+    }
+
+    /**
+     * Store directory preference flags (letter => 0|1) on a member, writing
+     * EVERY column that holds that letter on this database: the
+     * directory_pref_* column the directories and admin screens read, and the
+     * legacy assist_* / exclude_* column the application screens read. The
+     * application form used to write only the legacy columns, so on a database
+     * with both sets the directories never saw what the applicant ticked.
+     * Letters missing from $flags are stored as 0.
+     */
+    public static function setDirectoryPreferences(int $memberId, array $flags): void
+    {
+        if ($memberId <= 0) {
+            return;
+        }
+        $pdo = Database::connection();
+        $sets = [];
+        $params = ['id' => $memberId];
+        foreach (self::directoryPreferenceCandidates() as $letter => $info) {
+            $value = !empty($flags[$letter]) ? 1 : 0;
+            foreach ($info['columns'] as $column) {
+                if (self::hasMemberColumn($pdo, $column)) {
+                    $sets[] = $column . ' = :' . $column;
+                    $params[$column] = $value;
+                }
+            }
+        }
+        if ($sets) {
+            $pdo->prepare('UPDATE members SET ' . implode(', ', $sets) . ' WHERE id = :id')->execute($params);
+        }
     }
 
     public static function summarizeDirectoryPreferences(array $member): array

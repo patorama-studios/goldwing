@@ -372,6 +372,11 @@ class MembershipApplicationRecoveryService
         if ($memberId <= 0) {
             throw new \RuntimeException('member insert returned no id');
         }
+        $draftFlags = [];
+        foreach (MemberRepository::APPLICATION_DIRECTORY_FIELDS as $field) {
+            $draftFlags[$field] = $flag($field) ? '1' : '';
+        }
+        MemberRepository::setDirectoryPreferences($memberId, MemberRepository::directoryFlagsFromApplication($draftFlags));
 
         // --- the applicant's bikes (draft only — never fits in metadata) ---
         $decodeVehicles = static function (string $json): array {
