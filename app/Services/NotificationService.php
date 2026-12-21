@@ -945,6 +945,21 @@ class NotificationService
         return $emails;
     }
 
+    /**
+     * Recipients for store order emails (new paid order, refund). The list in
+     * Admin -> Settings -> Store Emails -> "Admin notification emails" (e.g. the
+     * Quartermaster and Treasurer) always receives them, together with the
+     * shared admin list. Before, the store list was only used when the shared
+     * admin list was empty, so the people named there never got the emails.
+     */
+    public static function getStoreOrderEmails(string $storeList = ''): array
+    {
+        return self::uniqueEmails(array_merge(
+            self::normalizeEmails($storeList),
+            self::getAdminEmails()
+        ));
+    }
+
     public static function escape(string $value): string
     {
         return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');

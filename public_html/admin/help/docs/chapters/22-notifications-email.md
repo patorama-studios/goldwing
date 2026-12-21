@@ -210,7 +210,7 @@ Token substitution is intentionally naive — `{{member_name}}`, `{{order_number
 | `store_order_confirmation`, `store_ticket_codes`, `store_shipping_update` | Store checkout / tracking saved | mixed |
 | `store_refund_processed` | `RefundService` issues a refund (Ch 17) | no |
 | `store_admin_order_placed` | Store checkout reaches payment step (admin, pre-pay) | no |
-| `store_admin_new_order` | New paid store order (admin only) | no |
+| `store_admin_new_order` | New paid store order: Store Emails "Admin notification emails" list (e.g. Quartermaster, Treasurer) plus the admin list | no |
 | `request_approved/denied/feedback`, `webmaster_new_request` | Notification Hub actions | no |
 | `admin_feature_request` | An admin sends a feature request (admin area or AI Connector). Exact-recipient override to `feature_requests.notify_email` only; never members ([Chapter 41](view.php?slug=41-feature-requests)) | no |
 
