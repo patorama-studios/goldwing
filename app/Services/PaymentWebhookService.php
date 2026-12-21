@@ -1009,7 +1009,7 @@ class PaymentWebhookService
         $totalsHtml = store_order_totals_html($order);
         $addressHtml = store_order_address_html($order);
 
-        $adminEmails = NotificationService::getAdminEmails($settings['notification_emails'] ?? '');
+        $adminEmails = NotificationService::getStoreOrderEmails((string) ($settings['notification_emails'] ?? ''));
         $context = [
             'primary_email' => $order['customer_email'] ?? '',
             'admin_emails' => $adminEmails,

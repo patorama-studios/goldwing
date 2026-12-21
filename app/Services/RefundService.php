@@ -161,7 +161,7 @@ class RefundService
         if (!empty($order['customer_email'])) {
             NotificationService::dispatch('store_refund_processed', [
                 'primary_email' => $order['customer_email'],
-                'admin_emails' => NotificationService::getAdminEmails(store_get_settings()['notification_emails'] ?? ''),
+                'admin_emails' => NotificationService::getStoreOrderEmails((string) (store_get_settings()['notification_emails'] ?? '')),
                 'order_number' => NotificationService::escape((string) ($order['order_number'] ?? $orderId)),
                 'refund_amount' => NotificationService::escape(self::formatCurrency($amountCents)),
                 'refund_reason' => NotificationService::escape(trim($reason)),
